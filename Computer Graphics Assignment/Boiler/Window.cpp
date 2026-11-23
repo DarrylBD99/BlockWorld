@@ -50,7 +50,7 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
 	}
 }
 
-void Window::Create(const std::string window_name, const int window_width, const int window_height, const int window_x, const int window_y) {
+void Window::Init(const std::string window_name, const int window_width, const int window_height, const int window_x, const int window_y) {
 	// Initialize Window
 	WNDCLASSEX wc;
 	hinstance = GetModuleHandle(NULL);
