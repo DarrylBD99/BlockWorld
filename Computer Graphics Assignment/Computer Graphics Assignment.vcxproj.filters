@@ -13,18 +13,30 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
+    <Filter Include="Header Files\Boiler">
+      <UniqueIdentifier>{487748ce-624d-4515-99f6-d3d89d84bdcd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Boiler">
+      <UniqueIdentifier>{d14587c5-0dbb-4c64-abf4-1056e0cb8ca4}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Window.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="Boiler\Window.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
+    <ClCompile Include="Boiler\Core.cpp">
+      <Filter>Source Files\Boiler</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Window.hpp">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="Boiler\Window.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\Core.hpp">
+      <Filter>Header Files\Boiler</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
