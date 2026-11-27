@@ -19,6 +19,15 @@
     <Filter Include="Source Files\Boiler">
       <UniqueIdentifier>{d14587c5-0dbb-4c64-abf4-1056e0cb8ca4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Resource Files\Models">
+      <UniqueIdentifier>{6c4a7436-2c3e-46bc-87ce-ffc3a42f7795}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resource Files\Models\Textures">
+      <UniqueIdentifier>{2665d478-b7bd-4c35-a023-5e92920d302c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Shader">
+      <UniqueIdentifier>{c4ef9409-6e09-4c70-97ea-2ba85402a7f8}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
@@ -45,5 +54,24 @@
       <Filter>Source Files\Shader</Filter>
     </None>
   </ItemGroup>
+  <ItemGroup>
+    <Image Include="Models\Textures\Textures1_alb.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\Textures1_nh.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\Textures1_rmax.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\T-rex_Base_Color_alb.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\T-rex_Base_Color_nh.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\T-rex_Base_Color_rmax.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
   </ItemGroup>
 </Project>
