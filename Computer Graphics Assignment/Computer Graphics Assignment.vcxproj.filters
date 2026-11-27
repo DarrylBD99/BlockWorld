@@ -38,5 +38,12 @@
     <ClInclude Include="Boiler\Core.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+    <None Include="Shader\Vertex.hlsl">
+      <Filter>Source Files\Shader</Filter>
+    </None>
+    <None Include="Shader\Pixel.hlsl">
+      <Filter>Source Files\Shader</Filter>
+    </None>
+  </ItemGroup>
   </ItemGroup>
 </Project>
