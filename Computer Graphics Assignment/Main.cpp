@@ -1,5 +1,6 @@
 #include "Boiler/Window.hpp"
 #include "Boiler/Core.hpp"
+#include "Boiler/Primative.hpp"
 
 // Forces Application to use NVidia GPU
 extern "C" {
@@ -45,16 +46,26 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	Core core;
 	core.Init(win.GetWindowHandler(), 1024, 1024);
+	
+	PrimativeRender primRender;
+	primRender.Init(&core);
+	
+	ConstantBuffer1 constBufferCPU;
+	constBufferCPU.time = 0;
+
 	float dt;
 
 	while (true) {
 		win.ProcessMessages();
 
 		dt = timer.dt();
+		constBufferCPU.time += dt;
+
 		core.BeginFrame();
 		if (win.IsKeyPressed(VK_ESCAPE)) {
 			break;
 		}
+		primRender.Draw(&core, &constBufferCPU);
 
 		core.FinishFrame();
 	}

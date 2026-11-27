@@ -33,10 +33,16 @@
     <ClCompile Include="Main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Boiler\Core.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
     <ClCompile Include="Boiler\Window.cpp">
       <Filter>Source Files\Boiler</Filter>
     </ClCompile>
-    <ClCompile Include="Boiler\Core.cpp">
+    <ClCompile Include="Boiler\Primative.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
+    <ClCompile Include="Boiler\Pipeline.cpp">
       <Filter>Source Files\Boiler</Filter>
     </ClCompile>
   </ItemGroup>
@@ -50,6 +56,13 @@
     <ClInclude Include="Boiler\Math.h">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+    <ClInclude Include="Boiler\Primative.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\Pipeline.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+  </ItemGroup>
   <ItemGroup>
     <None Include="Models\acacia_003.gem">
       <Filter>Resource Files\Models</Filter>
