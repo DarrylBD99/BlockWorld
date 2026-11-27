@@ -3,10 +3,21 @@ struct PS_INPUT {
     float3 Colour : COLOUR;
 };
 
-cbuffer bufferName : register(b0) {
+cbuffer bufferName {
     float time;
+    float2 lights[4];
 };
 
+float dist(float2 screenspace_pos, float2 light) {
+    return (length(screenspace_pos - light) / (50.0 * abs(cos(time))));
+}
+
 float4 PS(PS_INPUT input) : SV_Target0 {
-    return float4(input.Colour * abs(sin(time)), 1.0);
+    float3 accumulated = float3(0, 0, 0);
+    for (unsigned int i = 0; i < 4; i++)
+    {
+        accumulated += 1.0 / dist(input.Pos.xy, lights[i]);
+    }
+    accumulated *= input.Colour;
+    return float4(accumulated, 1.0);
 }

@@ -49,25 +49,33 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	
 	PrimativeRender primRender;
 	primRender.Init(&core);
-	
-	ConstantBuffer1 constBufferCPU;
-	constBufferCPU.time = 0;
 
 	float dt;
+
+	Vec4 lights[4];
+	float time = 0;
 
 	while (true) {
 		win.ProcessMessages();
 
 		dt = timer.dt();
-		constBufferCPU.time += dt;
+		time += dt;
+
+		for (int i = 0; i < 4; i++) {
+			float angle = time + i * float(std::numbers::pi) / 2.0f;
+			lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
+		}
 
 		core.BeginFrame();
 		if (win.IsKeyPressed(VK_ESCAPE)) {
 			break;
 		}
-		primRender.Draw(&core, &constBufferCPU);
+		primRender.Update("time", &time);
+		primRender.Update("lights", lights);
+		primRender.Draw(&core);
 
 		core.FinishFrame();
 	}
 	core.FlushGraphicsQueue();
+	core.Release();
 }

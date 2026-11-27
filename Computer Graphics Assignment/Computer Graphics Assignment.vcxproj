@@ -19,6 +19,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Boiler\ConstantBuffer.cpp" />
     <ClCompile Include="Boiler\Core.cpp" />
     <ClCompile Include="Boiler\Pipeline.cpp" />
     <ClCompile Include="Boiler\Primative.cpp" />
@@ -26,6 +27,7 @@
     <ClCompile Include="Main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Boiler\ConstantBuffer.hpp" />
     <ClInclude Include="Boiler\Core.hpp" />
     <ClInclude Include="Boiler\Math.h" />
     <ClInclude Include="Boiler\Pipeline.hpp" />

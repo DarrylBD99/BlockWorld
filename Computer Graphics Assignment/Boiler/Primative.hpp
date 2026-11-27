@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core.hpp"
+#include "ConstantBuffer.hpp"
 #include "Math.h"
 #include "Pipeline.hpp"
 
@@ -9,10 +10,6 @@
 struct PRIM_VERTEX {
 	Vec3 position;
 	Color colour;
-};
-
-struct alignas (16) ConstantBuffer1 {
-	float time;
 };
 
 class Primative {
@@ -42,5 +39,6 @@ public:
 	void CompileShaders();
 	void Init(Core* core);
 
-	void Draw(Core* core, ConstantBuffer1* cb);
+	void Update(const std::string& var, const void* data);
+	void Draw(Core* core);
 };

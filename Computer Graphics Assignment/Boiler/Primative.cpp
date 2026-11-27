@@ -86,13 +86,17 @@ void PrimativeRender::Init(Core* core) {
 	prim.Init(core, &vertices[0], sizeof(PRIM_VERTEX), 3);
 	CompileShaders();
 	psos.CreatePSO(core, "Triangle", vertexShader, pixelShader, prim.inputLayoutDesc);
-	constantBuffer.Init(core, 256, 2);
+	constantBuffer.Init(core, pixelShader, 256, 2);
 }
 
-void PrimativeRender::Draw(Core* core, ConstantBuffer1* cb) {
+void PrimativeRender::Update(const std::string& var, const void* data) {
+	constantBuffer.Update(var, data);
+}
+
+void PrimativeRender::Draw(Core* core) {
 	core->BeginRenderPass();
-	constantBuffer.Update(cb, sizeof(ConstantBuffer1), core->GetFrameIndex());
-	core->GetCommandList()->SetGraphicsRootConstantBufferView(1, constantBuffer.GetGPUAddress(core->GetFrameIndex()));
+	core->GetCommandList()->SetGraphicsRootConstantBufferView(1, constantBuffer.GetGPUAddress());
 	psos.Bind(core, "Triangle");
 	prim.Draw(core);
+	constantBuffer.Next();
 }

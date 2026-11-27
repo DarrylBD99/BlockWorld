@@ -255,6 +255,30 @@ ID3D12GraphicsCommandList4* Core::GetCommandList() const {
 	return graphicsCommandList[frameIndex];
 }
 
+
+void Core::Release() {
+	if (rootSignature != nullptr)
+		rootSignature->Release();
+
+	for (unsigned int i = 0; i < bufferCount; i++) {
+		if (graphicsCommandList[i] != nullptr)
+			graphicsCommandList[i]->Release();
+		if (graphicsCommandAllocator[i] != nullptr)
+			graphicsCommandAllocator[i]->Release();
+	}
+
+	if (swapchain != nullptr)
+		swapchain->Release();
+	if (computeQueue != nullptr)
+		computeQueue->Release();
+	if (copyQueue != nullptr)
+		copyQueue->Release();
+	if (graphicsQueue != nullptr)
+		graphicsQueue->Release();
+	if (device != nullptr)
+		device->Release();
+}
+
 void Core::RunCommandList() {
 	GetCommandList()->Close();
 	ID3D12CommandList* lists[] = { GetCommandList() };
@@ -353,32 +377,4 @@ int Core::GetFrameIndex() const {
 
 ID3D12RootSignature* Core::GetRootSignature() const {
 	return rootSignature;
-}
-
-void ConstantBuffer::Init(Core* core, unsigned int sizeInBytes, int frames) {
-	cbSizeInBytes = (sizeInBytes + 255) & ~255;
-	HRESULT hr;
-	D3D12_HEAP_PROPERTIES heapprops = {};
-	heapprops.Type = D3D12_HEAP_TYPE_UPLOAD;
-	heapprops.CreationNodeMask = 1;
-	heapprops.VisibleNodeMask = 1;
-	D3D12_RESOURCE_DESC cbDesc = {};
-	cbDesc.Width = cbSizeInBytes * frames;
-	cbDesc.Height = 1;
-	cbDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-	cbDesc.DepthOrArraySize = 1;
-	cbDesc.MipLevels = 1;
-	cbDesc.SampleDesc.Count = 1;
-	cbDesc.SampleDesc.Quality = 0;
-	cbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-	hr = core->GetDevice()->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, __uuidof(ID3D12Resource), (void**)&constantBuffer);
-	hr = constantBuffer->Map(0, nullptr, (void**)&buffer);
-}
-
-void ConstantBuffer::Update(void* data, unsigned int sizeInBytes, int frame) {
-	memcpy(buffer + (frame * cbSizeInBytes), data, sizeInBytes);
-}
-
-D3D12_GPU_VIRTUAL_ADDRESS ConstantBuffer::GetGPUAddress(int frame) {
-	return (constantBuffer->GetGPUVirtualAddress() + (frame * cbSizeInBytes));
 }

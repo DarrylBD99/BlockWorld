@@ -45,6 +45,9 @@
     <ClCompile Include="Boiler\Pipeline.cpp">
       <Filter>Source Files\Boiler</Filter>
     </ClCompile>
+    <ClCompile Include="Boiler\ConstantBuffer.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Boiler\Window.hpp">
@@ -60,6 +63,9 @@
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
     <ClInclude Include="Boiler\Pipeline.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\ConstantBuffer.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
   </ItemGroup>

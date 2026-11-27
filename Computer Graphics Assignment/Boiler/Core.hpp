@@ -83,28 +83,7 @@ private:
 	void CreateRootSignature();
 
 public:
-	~Core() {
-		if (rootSignature != nullptr)
-			rootSignature->Release();
-		
-		for (unsigned int i = 0; i < bufferCount; i++) {
-			if (graphicsCommandList[i] != nullptr)
-				graphicsCommandList[i]->Release();
-			if (graphicsCommandAllocator[i] != nullptr)
-				graphicsCommandAllocator[i]->Release();
-		}
-
-		if (swapchain != nullptr)
-			swapchain->Release();
-		if (computeQueue != nullptr)
-			computeQueue->Release();
-		if (copyQueue != nullptr)
-			copyQueue->Release();
-		if (graphicsQueue != nullptr)
-			graphicsQueue->Release();
-		if (device != nullptr)
-			device->Release();
-	}
+	void Release();
 
 	ID3D12Device5* GetDevice() const { return device; }
 
@@ -124,15 +103,4 @@ public:
 
 	ID3D12RootSignature* GetRootSignature() const;
 	int GetFrameIndex() const;
-};
-
-class ConstantBuffer {
-private:
-	ID3D12Resource* constantBuffer;
-	unsigned char* buffer;
-	unsigned int cbSizeInBytes;
-public:
-	void Init(Core* core, unsigned int sizeInBytes, int frames);
-	void Update(void* data, unsigned int sizeInBytes, int frame);
-	D3D12_GPU_VIRTUAL_ADDRESS GetGPUAddress(int frame);
 };
