@@ -80,7 +80,7 @@ void Core::CreateSwapChain(const HWND& hwnd, IDXGIFactory6* factory) {
 	scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 	
 	IDXGISwapChain1* swapChain1;
-	factory->CreateSwapChainForHwnd(graphicsQueue, hwnd, &scDesc, NULL, NULL, &swapChain1);
+	factory->CreateSwapChainForHwnd(graphicsQueue, hwnd, &scDesc, nullptr, nullptr, &swapChain1);
 	swapChain1->QueryInterface(&swapchain);
 	swapChain1->Release();
 	factory->Release();
@@ -179,28 +179,45 @@ void Core::CreateScissorRect() {
 	scissorRect.bottom = height;
 }
 
-void Core::ResetCommandList() {
-	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
-	graphicsCommandAllocator[frameIndex]->Reset();
-	graphicsCommandList[frameIndex]->Reset(graphicsCommandAllocator[frameIndex], NULL);
-}
+void Core::CreateRootSignature() {
+	std::vector <D3D12_ROOT_PARAMETER > parameters;
+	D3D12_ROOT_PARAMETER rootParameterCBVS;
+	rootParameterCBVS.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+	rootParameterCBVS.Descriptor.ShaderRegister = 0; // Register(b0)
+	rootParameterCBVS.Descriptor.RegisterSpace = 0;
+	rootParameterCBVS.ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+	parameters.push_back(rootParameterCBVS);
+	D3D12_ROOT_PARAMETER rootParameterCBPS;
+	rootParameterCBPS.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+	rootParameterCBPS.Descriptor.ShaderRegister = 0; // Register(b0)
+	rootParameterCBPS.Descriptor.RegisterSpace = 0;
+	rootParameterCBPS.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+	parameters.push_back(rootParameterCBPS);
 
-ID3D12GraphicsCommandList4* Core::GetCommandList() const {
-	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
-	return graphicsCommandList[frameIndex];
-}
+	D3D12_ROOT_SIGNATURE_DESC desc = {};
+	desc.NumParameters = parameters.size();
+	desc.pParameters = &parameters[0];
+	desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
-void Core::RunCommandList() {
-	GetCommandList()->Close();
-	ID3D12CommandList* lists[] = { GetCommandList() };
-	graphicsQueue->ExecuteCommandLists(1, lists);
+	ID3DBlob* serialized;
+	ID3DBlob* error;
+	D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &error);
+
+	device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&rootSignature));
+	serialized->Release();
 }
 
 void Core::Init(HWND hwnd, const int width_, const int height_) {
 	width = width_;
 	height = height_;
 
-	IDXGIFactory6* factory = NULL;
+	// Debugger
+	ID3D12Debug1* debug;
+	D3D12GetDebugInterface(IID_PPV_ARGS(&debug));
+	debug->EnableDebugLayer();
+	debug->Release();
+
+	IDXGIFactory6* factory = nullptr;
 	CreateDXGIFactory(__uuidof(IDXGIFactory6), (void**)&factory);
 
 	RetrieveBestAdapter(factory);
@@ -220,13 +237,28 @@ void Core::Init(HWND hwnd, const int width_, const int height_) {
 	GetBackBufferAndCreateView();
 	CreateDescriptorHead();
 
-	//for (unsigned int i = 0; i < bufferCount; i++) {
-	//	graphicsQueueFence[i].Create(device);
-	//}
-
 	CreateDepthBuffer();
 	CreateViewport();
 	CreateScissorRect();
+
+	CreateRootSignature();
+}
+
+void Core::ResetCommandList() {
+	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
+	graphicsCommandAllocator[frameIndex]->Reset();
+	graphicsCommandList[frameIndex]->Reset(graphicsCommandAllocator[frameIndex], nullptr);
+}
+
+ID3D12GraphicsCommandList4* Core::GetCommandList() const {
+	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
+	return graphicsCommandList[frameIndex];
+}
+
+void Core::RunCommandList() {
+	GetCommandList()->Close();
+	ID3D12CommandList* lists[] = { GetCommandList() };
+	graphicsQueue->ExecuteCommandLists(1, lists);
 }
 
 void Core::FlushGraphicsQueue() {
@@ -250,8 +282,8 @@ void Core::BeginFrame() {
 	color[1] = 0;
 	color[2] = 1.0;
 	color[3] = 1.0;
-	GetCommandList()->ClearRenderTargetView(renderTargetViewHandle, color, 0, NULL);
-	GetCommandList()->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, NULL);
+	GetCommandList()->ClearRenderTargetView(renderTargetViewHandle, color, 0, nullptr);
+	GetCommandList()->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 }
 
 void Core::FinishFrame() {
@@ -261,4 +293,92 @@ void Core::FinishFrame() {
 	RunCommandList();
 	graphicsQueueFence[frameIndex].Signal(graphicsQueue);
 	swapchain->Present(1, 0);
+}
+
+void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint) {
+	// Allocate GPU Memory
+	ID3D12Resource* uploadBuffer;
+	D3D12_HEAP_PROPERTIES heapProps = {};
+	heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
+	D3D12_RESOURCE_DESC bufferDesc = {};
+	bufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+	bufferDesc.Width = size;
+	bufferDesc.Height = 1;
+	bufferDesc.DepthOrArraySize = 1;
+	bufferDesc.MipLevels = 1;
+	bufferDesc.SampleDesc.Count = 1;
+	bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+	device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
+
+	// Get Vertex Data in GPU Memory
+	void* mappedData = nullptr;
+	uploadBuffer->Map(0, nullptr, &mappedData);
+	memcpy(mappedData, data, size);
+	uploadBuffer->Unmap(0, nullptr);
+
+	// Copy to Upload Heap
+	ResetCommandList();
+	if (texFootprint != nullptr) {
+		D3D12_TEXTURE_COPY_LOCATION src = {};
+		src.pResource = uploadBuffer;
+		src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+		src.PlacedFootprint = *texFootprint;
+		D3D12_TEXTURE_COPY_LOCATION dst = {};
+		dst.pResource = dstResource;
+		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+		dst.SubresourceIndex = 0;
+		GetCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+	}
+	else {
+		GetCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
+	}
+
+	// Copy from Upload Heap to GPU
+	Barrier::Add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, GetCommandList());
+
+	RunCommandList();
+	FlushGraphicsQueue();
+	uploadBuffer->Release();
+}
+
+void Core::BeginRenderPass() {
+	GetCommandList()->RSSetViewports(1, &viewport);
+	GetCommandList()->RSSetScissorRects(1, &scissorRect);
+	GetCommandList()->SetGraphicsRootSignature(rootSignature);
+}
+
+int Core::GetFrameIndex() const {
+	return swapchain->GetCurrentBackBufferIndex();
+}
+
+ID3D12RootSignature* Core::GetRootSignature() const {
+	return rootSignature;
+}
+
+void ConstantBuffer::Init(Core* core, unsigned int sizeInBytes, int frames) {
+	cbSizeInBytes = (sizeInBytes + 255) & ~255;
+	HRESULT hr;
+	D3D12_HEAP_PROPERTIES heapprops = {};
+	heapprops.Type = D3D12_HEAP_TYPE_UPLOAD;
+	heapprops.CreationNodeMask = 1;
+	heapprops.VisibleNodeMask = 1;
+	D3D12_RESOURCE_DESC cbDesc = {};
+	cbDesc.Width = cbSizeInBytes * frames;
+	cbDesc.Height = 1;
+	cbDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+	cbDesc.DepthOrArraySize = 1;
+	cbDesc.MipLevels = 1;
+	cbDesc.SampleDesc.Count = 1;
+	cbDesc.SampleDesc.Quality = 0;
+	cbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+	hr = core->GetDevice()->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, __uuidof(ID3D12Resource), (void**)&constantBuffer);
+	hr = constantBuffer->Map(0, nullptr, (void**)&buffer);
+}
+
+void ConstantBuffer::Update(void* data, unsigned int sizeInBytes, int frame) {
+	memcpy(buffer + (frame * cbSizeInBytes), data, sizeInBytes);
+}
+
+D3D12_GPU_VIRTUAL_ADDRESS ConstantBuffer::GetGPUAddress(int frame) {
+	return (constantBuffer->GetGPUVirtualAddress() + (frame * cbSizeInBytes));
 }
