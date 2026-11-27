@@ -50,6 +50,13 @@
     <ClInclude Include="Boiler\Math.h">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+  <ItemGroup>
+    <None Include="Models\acacia_003.gem">
+      <Filter>Resource Files\Models</Filter>
+    </None>
+    <None Include="Models\TRex.gem">
+      <Filter>Resource Files\Models</Filter>
+    </None>
     <None Include="Shader\Vertex.hlsl">
       <Filter>Source Files\Shader</Filter>
     </None>
