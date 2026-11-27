@@ -6,17 +6,51 @@ extern "C" {
 	_declspec (dllexport) DWORD NvOptimusEnablement = 0x00000001;
 }
 
+class Timer
+{
+private:
+	LARGE_INTEGER freq;   // Frequency of the performance counter
+	LARGE_INTEGER start;  // Starting time
+
+public:
+	// Constructor that initializes the frequency
+	Timer()
+	{
+		QueryPerformanceFrequency(&freq);
+		reset();
+	}
+
+	// Resets the timer
+	void reset()
+	{
+		QueryPerformanceCounter(&start);
+	}
+
+	// Returns the elapsed time since the last reset in seconds. Note this should only be called once per frame as it resets the timer.
+	float dt()
+	{
+		LARGE_INTEGER cur;
+		QueryPerformanceCounter(&cur);
+		float value = static_cast<float>(cur.QuadPart - start.QuadPart) / freq.QuadPart;
+		reset();
+		return value;
+	}
+};
+
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
 	Window win;
-	Core core;
-
-
 	win.Init("My Window", 1024, 1024, 0, 0);
+
+	Timer timer;
+
+	Core core;
 	core.Init(win.GetWindowHandler(), 1024, 1024);
+	float dt;
 
 	while (true) {
 		win.ProcessMessages();
 
+		dt = timer.dt();
 		core.BeginFrame();
 		if (win.IsKeyPressed(VK_ESCAPE)) {
 			break;
