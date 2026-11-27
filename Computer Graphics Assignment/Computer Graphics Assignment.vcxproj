@@ -25,6 +25,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Boiler\Core.hpp" />
+    <ClInclude Include="Boiler\Math.h" />
     <ClInclude Include="Boiler\Window.hpp" />
   </ItemGroup>
   <ItemGroup>
