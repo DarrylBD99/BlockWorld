@@ -21,17 +21,19 @@
   <ItemGroup>
     <ClCompile Include="Boiler\ConstantBuffer.cpp" />
     <ClCompile Include="Boiler\Core.cpp" />
+    <ClCompile Include="Boiler\Mesh.cpp" />
     <ClCompile Include="Boiler\Pipeline.cpp" />
-    <ClCompile Include="Boiler\Primative.cpp" />
     <ClCompile Include="Boiler\Window.cpp" />
     <ClCompile Include="Main.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Boiler\ConstantBuffer.hpp" />
     <ClInclude Include="Boiler\Core.hpp" />
+    <ClInclude Include="Boiler\GEMLoader.h" />
     <ClInclude Include="Boiler\Math.h" />
+    <ClInclude Include="Boiler\Mesh.hpp" />
     <ClInclude Include="Boiler\Pipeline.hpp" />
-    <ClInclude Include="Boiler\Primative.hpp" />
+    <ClInclude Include="Boiler\Renderer.hpp" />
     <ClInclude Include="Boiler\Window.hpp" />
   </ItemGroup>
   <ItemGroup>

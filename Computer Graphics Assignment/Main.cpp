@@ -1,6 +1,7 @@
 #include "Boiler/Window.hpp"
 #include "Boiler/Core.hpp"
-#include "Boiler/Primative.hpp"
+#include "Boiler/Mesh.hpp"
+#include "Boiler/Renderer.hpp"
 
 // Forces Application to use NVidia GPU
 extern "C" {
@@ -42,38 +43,57 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	Window win;
 	win.Init("My Window", 1024, 1024, 0, 0);
 
-	Timer timer;
-
 	Core core;
 	core.Init(win.GetWindowHandler(), 1024, 1024);
-	
-	PrimativeRender primRender;
-	primRender.Init(&core);
 
+	Renderer renderer;
+	renderer.Init(&core);
+
+	MeshManager meshManager;
+	Mesh* cube = meshManager.CreateCube(&core);
+
+	std::vector<GameObject> objects = { { cube, Vec3(0, 0, 0) } };
+
+	Matrix projection = Matrix::ProjectionMatrix(60.0f, 1024, 1024, 0.1f, 1000.0f);
+	Vec3 cameraPosition(0, 0, -3);
+	float yaw = 0, pitch = 0;
+
+	Timer timer;
 	float dt;
 
-	Vec4 lights[4];
-	float time = 0;
+	//Vec4 lights[4];
+	//float time = 0;
 
 	while (true) {
 		win.ProcessMessages();
 
 		dt = timer.dt();
-		time += dt;
 
-		for (int i = 0; i < 4; i++) {
-			float angle = time + i * float(std::numbers::pi) / 2.0f;
-			lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
-		}
+		if (win.IsKeyPressed(VK_LEFT))  yaw -= dt;
+		if (win.IsKeyPressed(VK_RIGHT)) yaw += dt;
+		if (win.IsKeyPressed(VK_UP))    pitch += dt;
+		if (win.IsKeyPressed(VK_DOWN))  pitch -= dt;
+
+		Vec3 lookingDirection(cosf(pitch) * sinf(yaw), sinf(pitch), cosf(pitch) * cosf(yaw));
+
+		pitch = std::clamp(pitch, -1.5f, 1.5f);
+
+		Matrix view = Matrix::LookatMatrix(cameraPosition, cameraPosition + lookingDirection, Vec3(0, 1, 0));
+		Matrix viewProjection = projection * view;
+		
+		//time += dt;
+
+		//for (int i = 0; i < 4; i++) {
+		//	float angle = time + i * float(std::numbers::pi) / 2.0f;
+		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
+		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
+		//}
 
 		core.BeginFrame();
 		if (win.IsKeyPressed(VK_ESCAPE)) {
 			break;
 		}
-		primRender.Update("time", &time);
-		primRender.Update("lights", lights);
-		primRender.Draw(&core);
-
+		renderer.Draw(&core, objects, viewProjection);
 		core.FinishFrame();
 	}
 	core.FlushGraphicsQueue();

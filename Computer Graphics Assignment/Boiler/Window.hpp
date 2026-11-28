@@ -38,4 +38,7 @@ public:
 
 	HWND GetWindowHandler() const { return hwnd; }
 	bool IsKeyPressed(char key) const { return keys[key]; }
+
+	float GetMouseX() const { return mouseX; }
+	float GetMouseY() const { return mouseY; }
 };

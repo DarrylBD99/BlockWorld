@@ -7,11 +7,9 @@ void ConstantBuffer::Init(Core* core, ID3DBlob* shader, unsigned int sizeInBytes
 	reflection->GetDesc(&desc);
 
 	for (int i = 0; i < desc.ConstantBuffers; i++) {
-		ConstantBuffer buffer;
 		ID3D12ShaderReflectionConstantBuffer* cb = reflection->GetConstantBufferByIndex(i);
 		D3D12_SHADER_BUFFER_DESC cbDesc;
 		cb->GetDesc(&cbDesc);
-		buffer.name = cbDesc.Name;
 		unsigned int totalSize = 0;
 
 		for (unsigned int j = 0; j < cbDesc.Variables; j++) {
@@ -21,6 +19,7 @@ void ConstantBuffer::Init(Core* core, ID3DBlob* shader, unsigned int sizeInBytes
 			constantBufferData[vDesc.Name] = { vDesc.StartOffset, vDesc.Size };
 		}
 	}
+	reflection->Release();
 
 	cbSizeInBytes = (sizeInBytes + 255) & ~255;
 	maxDrawCalls = maxDrawCalls_;
@@ -64,7 +63,5 @@ D3D12_GPU_VIRTUAL_ADDRESS ConstantBuffer::GetGPUAddress() const{
 void ConstantBuffer::Next() {
 	offsetIndex++;
 	if (offsetIndex >= maxDrawCalls)
-	{
 		offsetIndex = 0;
-	}
 }

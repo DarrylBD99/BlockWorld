@@ -1,0 +1,51 @@
+#pragma once
+
+#include "Math.h"
+#include "Core.hpp"
+
+#include <d3d12.h>
+#include <unordered_map>
+
+struct Vertex {
+	Vec3 position;
+	Vec3 normal;
+};
+
+class Mesh {
+private:
+	ID3D12Resource* vertexBuffer;
+	ID3D12Resource* indexBuffer;
+
+	D3D12_VERTEX_BUFFER_VIEW vbView;
+	D3D12_INDEX_BUFFER_VIEW  ibView;
+	unsigned int indexCount;
+
+	static void CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
+	static void CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up);
+
+public:
+	static D3D12_INPUT_LAYOUT_DESC GetInputLayout();
+	static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices);
+	void Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+	void Draw(Core* core) const;
+};
+
+class MeshManager {
+private:
+	std::unordered_map<std::string, Mesh> meshes;
+
+public:
+	Mesh* CreateCube(Core* core);
+	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+
+	Mesh* Get(const std::string& name) { return &meshes.at(name); }
+};
+
+struct GameObject {
+	const Mesh* mesh;
+	Vec3 position;
+
+	Matrix World() const {
+		return Matrix::Translate(position.x, position.y, position.z);
+	}
+};

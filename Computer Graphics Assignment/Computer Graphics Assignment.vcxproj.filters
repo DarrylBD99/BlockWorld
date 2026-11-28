@@ -39,13 +39,13 @@
     <ClCompile Include="Boiler\Window.cpp">
       <Filter>Source Files\Boiler</Filter>
     </ClCompile>
-    <ClCompile Include="Boiler\Primative.cpp">
-      <Filter>Source Files\Boiler</Filter>
-    </ClCompile>
     <ClCompile Include="Boiler\Pipeline.cpp">
       <Filter>Source Files\Boiler</Filter>
     </ClCompile>
     <ClCompile Include="Boiler\ConstantBuffer.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
+    <ClCompile Include="Boiler\Mesh.cpp">
       <Filter>Source Files\Boiler</Filter>
     </ClCompile>
   </ItemGroup>
@@ -59,13 +59,19 @@
     <ClInclude Include="Boiler\Math.h">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
-    <ClInclude Include="Boiler\Primative.hpp">
-      <Filter>Header Files\Boiler</Filter>
-    </ClInclude>
     <ClInclude Include="Boiler\Pipeline.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
     <ClInclude Include="Boiler\ConstantBuffer.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\Mesh.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\GEMLoader.h">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\Renderer.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
   </ItemGroup>

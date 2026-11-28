@@ -12,7 +12,7 @@ void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob*
 	// Rasterizer State
 	D3D12_RASTERIZER_DESC rasterDesc = {};
 	rasterDesc.FillMode = D3D12_FILL_MODE_SOLID;
-	rasterDesc.CullMode = D3D12_CULL_MODE_NONE;
+	rasterDesc.CullMode = D3D12_CULL_MODE_BACK;
 	rasterDesc.FrontCounterClockwise = FALSE;
 	rasterDesc.DepthBias = D3D12_DEFAULT_DEPTH_BIAS;
 	rasterDesc.DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP;
@@ -67,5 +67,5 @@ void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob*
 }
 
 void PSOManager::Bind(Core* core, std::string name) {
-	core->GetCommandList()->SetPipelineState(psos[name]);
+	core->GetCommandList()->SetPipelineState(psos.at(name));
 }
