@@ -18,14 +18,16 @@
 class Window {
 private:
 	bool keys[256];
-	int mouseX;
-	int mouseY;
+	int mouseX, mouseY;
+	float mouseDeltaX, mouseDeltaY;
+	
 	bool mouseButtons[3];
+	bool mouseLocked = false;
+
+	int width, height;
 
 	HWND hwnd;
 	HINSTANCE hinstance;
-
-	int width, height;
 
 	std::string name;
 
@@ -41,4 +43,12 @@ public:
 
 	float GetMouseX() const { return mouseX; }
 	float GetMouseY() const { return mouseY; }
+
+	float GetMouseDeltaX() const { return mouseDeltaX; }
+	float GetMouseDeltaY() const { return mouseDeltaY; }
+
+	int GetWidth() const { return width; }
+	int GetHeight() const { return height; }
+
+	void LockMouse(bool isLock);
 };

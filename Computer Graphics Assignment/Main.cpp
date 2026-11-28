@@ -39,12 +39,17 @@ public:
 	}
 };
 
+float mouseSensitivity = 0.002f;
+
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
 	Window win;
 	win.Init("My Window", 1024, 1024, 0, 0);
 
+	int width = win.GetWidth();
+	int height = win.GetHeight();
+
 	Core core;
-	core.Init(win.GetWindowHandler(), 1024, 1024);
+	core.Init(win.GetWindowHandler(), width, height);
 
 	Renderer renderer;
 	renderer.Init(&core);
@@ -54,8 +59,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	std::vector<GameObject> objects = { { cube, Vec3(0, 0, 0) } };
 
-	Matrix projection = Matrix::ProjectionMatrix(60.0f, 1024, 1024, 0.1f, 1000.0f);
+	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
 	Vec3 cameraPosition(0, 0, -3);
+	Vec3 forward(0, 0, 1);
 	float yaw = 0, pitch = 0;
 
 	Timer timer;
@@ -63,18 +69,33 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	//Vec4 lights[4];
 	//float time = 0;
+	win.LockMouse(true);
 
 	while (true) {
 		win.ProcessMessages();
 
 		dt = timer.dt();
 
-		if (win.IsKeyPressed(VK_LEFT))  yaw -= dt;
-		if (win.IsKeyPressed(VK_RIGHT)) yaw += dt;
-		if (win.IsKeyPressed(VK_UP))    pitch += dt;
-		if (win.IsKeyPressed(VK_DOWN))  pitch -= dt;
+		yaw += win.GetMouseDeltaX() * mouseSensitivity;
+		pitch -= win.GetMouseDeltaY() * mouseSensitivity;
 
-		Vec3 lookingDirection(cosf(pitch) * sinf(yaw), sinf(pitch), cosf(pitch) * cosf(yaw));
+		Matrix rotationX = Matrix::RotateX(-pitch);
+		Matrix rotationY = Matrix::RotateY(yaw);
+
+		Vec3 velocity;
+		if (win.IsKeyPressed('W')) velocity.z += 1.0f;
+		if (win.IsKeyPressed('S')) velocity.z -= 1.0f;
+		if (win.IsKeyPressed('A')) velocity.x -= 1.0f;
+		if (win.IsKeyPressed('D')) velocity.x += 1.0f;
+
+		velocity = rotationY.MulVec(velocity.Normalize());
+
+		if (win.IsKeyPressed(VK_SPACE)) velocity.y += 1.0f;
+		if (win.IsKeyPressed(VK_SHIFT)) velocity.y -= 1.0f;
+
+		cameraPosition += velocity * dt;
+
+		Vec3 lookingDirection = (rotationY * rotationX).MulVec(forward);
 
 		pitch = std::clamp(pitch, -1.5f, 1.5f);
 

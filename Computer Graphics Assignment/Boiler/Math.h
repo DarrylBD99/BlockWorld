@@ -634,7 +634,7 @@ class Quaternion {
             );
         }
 
-        Matrix ToMatrix () const {
+        Matrix ToMatrix() const {
             float aa = a * a, ab = a * b, ac = a * c;
             float bb = b * b, bc = b * c, cc = c * c;
             float da = d * a, db = d * b, dc = d * c;
