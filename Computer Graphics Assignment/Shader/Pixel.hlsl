@@ -2,6 +2,7 @@ struct PS_INPUT {
     float4 Pos : SV_POSITION;
     float3 WorldPos : WORLDPOS;
     float3 Normal : NORMAL;
+    float2 UV : TEXCOORD;
 };
 
 //cbuffer bufferName : register(b0) {

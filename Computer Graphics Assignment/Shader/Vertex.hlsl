@@ -7,12 +7,14 @@ cbuffer PerObject : register(b0) {
 struct VS_INPUT {
     float3 Pos : POSITION;
     float3 Normal : NORMAL;
+    float2 UV : TEXCOORD;
 };
 
 struct PS_INPUT {
     float4 Pos : SV_POSITION;
     float3 WorldPos : WORLDPOS;
     float3 Normal : NORMAL;
+    float2 UV : TEXCOORD;
 };
 
 PS_INPUT VS(VS_INPUT input) {

@@ -9,6 +9,7 @@
 struct Vertex {
 	Vec3 position;
 	Vec3 normal;
+	float u, v;
 };
 
 class Mesh {

@@ -48,7 +48,9 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 			for (GEMLoader::GEMAnimatedVertex vertex : mesh.verticesAnimated) {
 				vertices.push_back(Vertex{
 					{ vertex.position.x, vertex.position.y, vertex.position.z },
-					{ vertex.normal.x, vertex.normal.y, vertex.normal.z }
+					{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
+					vertex.u,
+					vertex.v
 				});
 			}
 		}
@@ -56,7 +58,9 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 			for (GEMLoader::GEMStaticVertex vertex : mesh.verticesStatic) {
 				vertices.push_back(Vertex{
 					{ vertex.position.x, vertex.position.y, vertex.position.z },
-					{ vertex.normal.x, vertex.normal.y, vertex.normal.z }
+					{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
+					vertex.u,
+					vertex.v
 				});
 			}
 		}
@@ -64,6 +68,8 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 		for (unsigned int index : mesh.indices) {
 			indices.push_back(indexBase + index);
 		}
+
+		
 	}
 }
 
