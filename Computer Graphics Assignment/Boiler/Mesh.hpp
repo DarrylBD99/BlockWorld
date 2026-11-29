@@ -24,7 +24,7 @@ private:
 	static void CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
 	
 public:
-	static void CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset = {});
+	static void CreateSquare(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset = {});
 	static D3D12_INPUT_LAYOUT_DESC GetInputLayout();
 	
 	static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {});
