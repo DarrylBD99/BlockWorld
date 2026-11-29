@@ -6,7 +6,7 @@ void ConstantBuffer::Init(Core* core, ID3DBlob* shader, unsigned int sizeInBytes
 	D3D12_SHADER_DESC desc;
 	reflection->GetDesc(&desc);
 
-	for (int i = 0; i < desc.ConstantBuffers; i++) {
+	for (unsigned int i = 0; i < desc.ConstantBuffers; i++) {
 		ID3D12ShaderReflectionConstantBuffer* cb = reflection->GetConstantBufferByIndex(i);
 		D3D12_SHADER_BUFFER_DESC cbDesc;
 		cb->GetDesc(&cbDesc);

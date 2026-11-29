@@ -2,6 +2,7 @@
 #include "Boiler/Core.hpp"
 #include "Boiler/Mesh.hpp"
 #include "Boiler/Renderer.hpp"
+#include "Boiler/GEMLoader.h"
 
 // Forces Application to use NVidia GPU
 extern "C" {
@@ -39,7 +40,35 @@ public:
 	}
 };
 
+void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices) {
+	for (GEMLoader::GEMMesh mesh : meshes) {
+		unsigned int indexBase = (unsigned int)indices.size();
+
+		if (mesh.isAnimated()) {
+			for (GEMLoader::GEMAnimatedVertex vertex : mesh.verticesAnimated) {
+				vertices.push_back(Vertex{
+					{ vertex.position.x, vertex.position.y, vertex.position.z },
+					{ vertex.normal.x, vertex.normal.y, vertex.normal.z }
+				});
+			}
+		}
+		else {
+			for (GEMLoader::GEMStaticVertex vertex : mesh.verticesStatic) {
+				vertices.push_back(Vertex{
+					{ vertex.position.x, vertex.position.y, vertex.position.z },
+					{ vertex.normal.x, vertex.normal.y, vertex.normal.z }
+				});
+			}
+		}
+
+		for (unsigned int index : mesh.indices) {
+			indices.push_back(indexBase + index);
+		}
+	}
+}
+
 float mouseSensitivity = 0.002f;
+float moveSpeed = 10.0f;
 
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
 	Window win;
@@ -56,11 +85,32 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	MeshManager meshManager;
 	Mesh* cube = meshManager.CreateCube(&core);
+	
+	GEMLoader::GEMModelLoader modelLoader;
 
-	std::vector<GameObject> objects = { { cube, Vec3(0, 0, 0) } };
+	// Trex
+	std::vector<GEMLoader::GEMMesh> trexMeshes;
+	modelLoader.load("Models/TRex.gem", trexMeshes);
+	std::vector<Vertex> trexVertices;
+	std::vector<unsigned int> trexIndices;
+	GetMeshData(trexMeshes, trexVertices, trexIndices);
+	Mesh* trex = meshManager.Add(&core, "TREX", trexVertices, trexIndices);
+
+	// Acacia
+	std::vector<GEMLoader::GEMMesh> acaciaMeshes;
+	modelLoader.load("Models/acacia_003.gem", acaciaMeshes);
+	std::vector<Vertex> acaciaVertices;
+	std::vector<unsigned int> acaciaIndices;
+	GetMeshData(acaciaMeshes, acaciaVertices, acaciaIndices);
+	Mesh* acacia = meshManager.Add(&core, "ACACIA", acaciaVertices, acaciaIndices);
+
+	std::vector<GameObject> objects = {
+		{ trex, Vec3(0, 0, 0), 0.01f },
+		{ acacia, Vec3(-5, 0, 0), 0.02f }
+	};
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
-	Vec3 cameraPosition(0, 0, -3);
+	Vec3 cameraPosition(0, 0, -5);
 	Vec3 forward(0, 0, 1);
 	float yaw = 0, pitch = 0;
 
@@ -93,7 +143,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		if (win.IsKeyPressed(VK_SPACE)) velocity.y += 1.0f;
 		if (win.IsKeyPressed(VK_SHIFT)) velocity.y -= 1.0f;
 
-		cameraPosition += velocity * dt;
+		cameraPosition += velocity * (moveSpeed * dt);
 
 		Vec3 lookingDirection = (rotationY * rotationX).MulVec(forward);
 

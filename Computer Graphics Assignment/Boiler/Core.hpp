@@ -18,7 +18,7 @@ public:
 	void Create(ID3D12Device5* device);
 	void Signal(ID3D12CommandQueue* queue);
 	void Wait();
-	~GPUFence();
+	void Release();
 };
 
 class Barrier {

@@ -16,9 +16,12 @@ void GPUFence::Wait() {
 	WaitForSingleObject(eventHandle, INFINITE);
 }
 
-GPUFence::~GPUFence() {
-	CloseHandle(eventHandle);
-	fence->Release();
+void GPUFence::Release() {
+	if (eventHandle != nullptr)
+		CloseHandle(eventHandle);
+	
+	if (fence != nullptr)
+		fence->Release();
 }
 
 void Barrier::Add(ID3D12Resource* res, D3D12_RESOURCE_STATES first, D3D12_RESOURCE_STATES second, ID3D12GraphicsCommandList4* commandList) {
@@ -195,7 +198,7 @@ void Core::CreateRootSignature() {
 	parameters.push_back(rootParameterCBPS);
 
 	D3D12_ROOT_SIGNATURE_DESC desc = {};
-	desc.NumParameters = parameters.size();
+	desc.NumParameters = UINT(parameters.size());
 	desc.pParameters = &parameters[0];
 	desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
@@ -265,6 +268,8 @@ void Core::Release() {
 			graphicsCommandList[i]->Release();
 		if (graphicsCommandAllocator[i] != nullptr)
 			graphicsCommandAllocator[i]->Release();
+		
+		graphicsQueueFence[i].Release();
 	}
 
 	if (swapchain != nullptr)
@@ -320,6 +325,8 @@ void Core::FinishFrame() {
 }
 
 void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint) {
+	HRESULT hr;
+	
 	// Allocate GPU Memory
 	ID3D12Resource* uploadBuffer;
 	D3D12_HEAP_PROPERTIES heapProps = {};
@@ -332,7 +339,13 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 	bufferDesc.MipLevels = 1;
 	bufferDesc.SampleDesc.Count = 1;
 	bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-	device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
+
+	hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
+
+	if (FAILED(hr)) {
+		MessageBoxA(nullptr, "Failed to create the upload buffer", "", 0);
+		exit(0);
+	}
 
 	// Get Vertex Data in GPU Memory
 	void* mappedData = nullptr;

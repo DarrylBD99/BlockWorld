@@ -44,8 +44,9 @@ public:
 struct GameObject {
 	const Mesh* mesh;
 	Vec3 position;
+	float scale = 1.0f;
 
 	Matrix World() const {
-		return Matrix::Translate(position.x, position.y, position.z);
+		return Matrix::Translate(position.x, position.y, position.z) * Matrix::Scale(scale);
 	}
 };
