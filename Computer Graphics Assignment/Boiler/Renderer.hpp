@@ -24,45 +24,30 @@ private:
 
 	ConstantBuffer vertexConstantBuffer, pixelConstantBuffer;
 
-	static std::string GetShaderStr(std::string filename) {
+	static void TryCompileShaderFile(const std::string shaderName, const std::string filename, ID3DBlob*& shader, const std::string entryPoint, const std::string target) {
+		if (shaders.contains(shaderName)) {
+			shader = shaders.at(shaderName);
+			return;
+		}
+		
 		std::ifstream file(filename);
 		std::stringstream buffer;
 		buffer << file.rdbuf();
-		return buffer.str();
+		std::string shaderString = buffer.str();
+		
+		ID3DBlob* status;
+		HRESULT hr = D3DCompile(shaderString.c_str(), strlen(shaderString.c_str()), nullptr, nullptr, nullptr, entryPoint.c_str(), target.c_str(), 0, 0, &shader, &status);
+		if (FAILED(hr)) {
+			MessageBoxA(nullptr, (char*)status->GetBufferPointer(), "Vertex Shader Compilation Failure", 0);
+			exit(0);
+		}
+		shaders[shaderName] = shader;
 	}
 
 public:
 	void CompileShaders() {
-		HRESULT hr;
-		ID3DBlob* status;
-
-		if (shaders.contains("Vertex")) {
-			vertexShader = shaders.at("Vertex");
-		}
-		else {
-			std::string vertexShaderStr = GetShaderStr("Shader/Vertex.hlsl");
-			hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), nullptr, nullptr, nullptr, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
-			if (FAILED(hr)) {
-				MessageBoxA(nullptr, (char*)status->GetBufferPointer(), "Vertex Shader Compilation Failure", 0);
-				exit(0);
-			}
-
-			shaders["Vertex"] = vertexShader;
-		}
-
-		if (shaders.contains("Pixel")) {
-			pixelShader = shaders.at("Pixel");
-		}
-		else {
-			std::string pixelShaderStr = GetShaderStr("Shader/Pixel.hlsl");
-			hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), nullptr, nullptr, nullptr, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
-			if (FAILED(hr)) {
-				MessageBoxA(nullptr, (char*)status->GetBufferPointer(), "Pixel Shader Compilation Failure", 0);
-				exit(0);
-			}
-
-			shaders["Pixel"] = pixelShader;
-		}
+		TryCompileShaderFile("Vertex", "Shader/Vertex.hlsl", vertexShader, "VS", "vs_5_0");
+		TryCompileShaderFile("Pixel", "Shader/Pixel.hlsl", pixelShader, "PS", "ps_5_0");
 	}
 
 	void Init(Core* core) {
