@@ -56,12 +56,12 @@ D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayout() {
 }
 
 void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset) {
-	CreateCubeFace(vertices, indices, Vec3(0, 0, 1), Vec3(0, 1, 0), offset);
-	CreateCubeFace(vertices, indices, Vec3(0, 0, -1), Vec3(0, 1, 0), offset);
-	CreateCubeFace(vertices, indices, Vec3(1, 0, 0), Vec3(0, 1, 0), offset);
-	CreateCubeFace(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset);
-	CreateCubeFace(vertices, indices, Vec3(0, 1, 0), Vec3(0, 0, 1), offset);
-	CreateCubeFace(vertices, indices, Vec3(0, -1, 0), Vec3(0, 0, 1), offset);
+	CreateCubeFace(vertices, indices, Vec3(0, 0, 1), Vec3(0, 1, 0), offset); // North
+	CreateCubeFace(vertices, indices, Vec3(0, 0, -1), Vec3(0, 1, 0), offset); // South
+	CreateCubeFace(vertices, indices, Vec3(1, 0, 0), Vec3(0, 1, 0), offset); // West
+	CreateCubeFace(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset); // East
+	CreateCubeFace(vertices, indices, Vec3(0, 1, 0), Vec3(0, 0, 1), offset); // Top
+	CreateCubeFace(vertices, indices, Vec3(0, -1, 0), Vec3(0, 0, 1), offset); // Bottom
 }
 
 void Mesh::Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
