@@ -42,7 +42,7 @@ public:
 
 void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices) {
 	for (GEMLoader::GEMMesh mesh : meshes) {
-		unsigned int indexBase = (unsigned int)indices.size();
+		unsigned int indexBase = (unsigned int)vertices.size();
 
 		if (mesh.isAnimated()) {
 			for (GEMLoader::GEMAnimatedVertex vertex : mesh.verticesAnimated) {
