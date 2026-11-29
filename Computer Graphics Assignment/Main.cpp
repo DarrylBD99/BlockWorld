@@ -115,6 +115,16 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	// Chunk Test
 	Chunk chunk;
+	//for (unsigned int z = 0; z < chunk.CHUNK_SIZE; z++)
+	//	for (unsigned int y = 0; y < chunk.CHUNK_SIZE; y++)
+	//		for (unsigned int x = 0; x < chunk.CHUNK_SIZE; x++) {
+	//			if (x <= 0 || (x + 1) >= chunk.CHUNK_SIZE ||
+	//				y <= 0 || (y + 1) >= chunk.CHUNK_SIZE ||
+	//				z <= 0 || (z + 1) >= chunk.CHUNK_SIZE)
+
+	//				chunk.SetBlock(x, y, z, BlockType::Temp);
+	//		}
+
 	for (unsigned int i = 0; i < chunk.DATA_SIZE; i++) {
 		chunk.SetBlock(i, BlockType::Temp);
 	}
