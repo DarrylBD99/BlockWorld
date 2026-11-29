@@ -111,8 +111,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	Mesh* acacia = meshManager.Add(&core, "ACACIA", acaciaVertices, acaciaIndices);
 
 	std::vector<GameObject> objects = {
-		{ trex, Vec3(0, 0, 0), 0.01f },
-		{ acacia, Vec3(-5, 0, 0), 0.02f }
+		{ trex, Vec3(0, 4, 0), 0.01f },
+		{ acacia, Vec3(-5, 0, 0), 0.02f },
+		{ cube, Vec3(0, 0, 0) }
 	};
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
