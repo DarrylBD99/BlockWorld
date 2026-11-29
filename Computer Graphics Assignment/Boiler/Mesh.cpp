@@ -21,13 +21,14 @@ void Mesh::CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data
 
 void Mesh::CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up) {
 	Vec3 right = normal.Cross(up);
+	Vec3 corner = Vec3(0.5f) + (normal - right - up) * 0.5f;
 
 	unsigned int baseIndex = (unsigned int)vertices.size();
 
-	vertices.push_back({ Vec3{}		, normal, 0, 1});
-	vertices.push_back({ up			, normal, 0, 0});
-	vertices.push_back({ right + up	, normal, 1, 0});
-	vertices.push_back({ right		, normal, 1, 1});
+	vertices.push_back({ corner				, normal, 0, 1});
+	vertices.push_back({ corner + up		, normal, 0, 0});
+	vertices.push_back({ corner + right + up, normal, 1, 0});
+	vertices.push_back({ corner + right		, normal, 1, 1});
 
 	indices.push_back(baseIndex);
 	indices.push_back(baseIndex + 1);
