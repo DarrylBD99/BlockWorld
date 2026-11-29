@@ -21,7 +21,7 @@ void Mesh::CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data
 
 void Mesh::CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up) {
 	Vec3 right = normal.Cross(up);
-	Vec3 corner = Vec3(0.5f) + (normal - right - up) * 0.5f;
+	Vec3 corner = Vec3(0.5f) + (normal - right - up) * 0.5f; // made position from a corner, saving headache on collision box
 
 	unsigned int baseIndex = (unsigned int)vertices.size();
 
