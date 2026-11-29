@@ -24,10 +24,10 @@ void Mesh::CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned in
 
 	unsigned int baseIndex = (unsigned int)vertices.size();
 
-	vertices.push_back({ Vec3{}		, normal});
-	vertices.push_back({ up			, normal});
-	vertices.push_back({ right + up	, normal});
-	vertices.push_back({ right		, normal});
+	vertices.push_back({ Vec3{}		, normal, 0, 1});
+	vertices.push_back({ up			, normal, 0, 0});
+	vertices.push_back({ right + up	, normal, 1, 0});
+	vertices.push_back({ right		, normal, 1, 1});
 
 	indices.push_back(baseIndex);
 	indices.push_back(baseIndex + 1);
