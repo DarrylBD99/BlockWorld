@@ -22,11 +22,12 @@ private:
 	unsigned int indexCount;
 
 	static void CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
-	static void CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up);
-
+	
 public:
+	static void CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset = {});
 	static D3D12_INPUT_LAYOUT_DESC GetInputLayout();
-	static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices);
+	
+	static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {});
 	void Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 	void Draw(Core* core) const;
 };

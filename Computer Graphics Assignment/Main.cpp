@@ -4,6 +4,8 @@
 #include "Boiler/Renderer.hpp"
 #include "Boiler/GEMLoader.h"
 
+#include "Chunk.hpp"
+
 // Forces Application to use NVidia GPU
 extern "C" {
 	_declspec (dllexport) DWORD NvOptimusEnablement = 0x00000001;
@@ -68,8 +70,6 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 		for (unsigned int index : mesh.indices) {
 			indices.push_back(indexBase + index);
 		}
-
-		
 	}
 }
 
@@ -90,11 +90,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	renderer.Init(&core);
 
 	MeshManager meshManager;
-	Mesh* cube = meshManager.CreateCube(&core);
-	
 	GEMLoader::GEMModelLoader modelLoader;
 
-	// Trex
+	//// Trex
 	std::vector<GEMLoader::GEMMesh> trexMeshes;
 	modelLoader.load("Models/TRex.gem", trexMeshes);
 	std::vector<Vertex> trexVertices;
@@ -102,7 +100,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	GetMeshData(trexMeshes, trexVertices, trexIndices);
 	Mesh* trex = meshManager.Add(&core, "TREX", trexVertices, trexIndices);
 
-	// Acacia
+	//// Acacia
 	std::vector<GEMLoader::GEMMesh> acaciaMeshes;
 	modelLoader.load("Models/acacia_003.gem", acaciaMeshes);
 	std::vector<Vertex> acaciaVertices;
@@ -113,8 +111,14 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	std::vector<GameObject> objects = {
 		{ trex, Vec3(0, 4, 0), 0.01f },
 		{ acacia, Vec3(-5, 0, 0), 0.02f },
-		{ cube, Vec3(0, 0, 0) }
 	};
+
+	// Chunk Test
+	Chunk chunk;
+	for (unsigned int i = 0; i < chunk.DATA_SIZE; i++) {
+		chunk.SetBlock(i, BlockType::Temp);
+	}
+	objects.push_back(chunk.CreateGameObject(&core, &meshManager));
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
 	Vec3 cameraPosition(0, 0, -5);

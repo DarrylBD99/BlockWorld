@@ -19,9 +19,10 @@ void Mesh::CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data
 	core->UploadResource(buffer, data, sizeInBytes, finalState);
 }
 
-void Mesh::CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up) {
+void Mesh::CreateCubeFace(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset) {
 	Vec3 right = normal.Cross(up);
 	Vec3 corner = Vec3(0.5f) + (normal - right - up) * 0.5f; // made position from a corner, saving headache on collision box
+	corner += offset;
 
 	unsigned int baseIndex = (unsigned int)vertices.size();
 
@@ -54,13 +55,13 @@ D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayout() {
 	return inputLayoutDesc;
 }
 
-void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices) {
-	CreateCubeFace(vertices, indices, Vec3(0, 0, 1), Vec3(0, 1, 0));
-	CreateCubeFace(vertices, indices, Vec3(0, 0, -1), Vec3(0, 1, 0));
-	CreateCubeFace(vertices, indices, Vec3(1, 0, 0), Vec3(0, 1, 0));
-	CreateCubeFace(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0));
-	CreateCubeFace(vertices, indices, Vec3(0, 1, 0), Vec3(0, 0, 1));
-	CreateCubeFace(vertices, indices, Vec3(0, -1, 0), Vec3(0, 0, 1));
+void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset) {
+	CreateCubeFace(vertices, indices, Vec3(0, 0, 1), Vec3(0, 1, 0), offset);
+	CreateCubeFace(vertices, indices, Vec3(0, 0, -1), Vec3(0, 1, 0), offset);
+	CreateCubeFace(vertices, indices, Vec3(1, 0, 0), Vec3(0, 1, 0), offset);
+	CreateCubeFace(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset);
+	CreateCubeFace(vertices, indices, Vec3(0, 1, 0), Vec3(0, 0, 1), offset);
+	CreateCubeFace(vertices, indices, Vec3(0, -1, 0), Vec3(0, 0, 1), offset);
 }
 
 void Mesh::Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
