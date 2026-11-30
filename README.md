@@ -1,1 +1,2 @@
-# Computer Graphics Assignment
+# BlockMine
+## Totally not a Minecraft Clone :)
