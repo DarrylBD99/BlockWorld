@@ -7,6 +7,7 @@ cbuffer PerObject : register(b0) {
 struct VS_INPUT {
     float3 Pos : POSITION;
     float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
 };
 
@@ -14,6 +15,7 @@ struct PS_INPUT {
     float4 Pos : SV_POSITION;
     float3 WorldPos : WORLDPOS;
     float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
 };
 
@@ -25,5 +27,11 @@ PS_INPUT VS(VS_INPUT input) {
     output.WorldPos = worldPos.xyz;
     
     output.Normal = mul((float3x3)World, input.Normal);
+
+    output.Tangent.xyz = mul(input.Tangent.xyz, (float3x3) World);
+    output.Tangent.w = input.Tangent.w;
+
+    output.UV = input.UV;
+    
     return output;
 }

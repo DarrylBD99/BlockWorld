@@ -48,22 +48,28 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 
 		if (mesh.isAnimated()) {
 			for (GEMLoader::GEMAnimatedVertex vertex : mesh.verticesAnimated) {
-				vertices.push_back(Vertex{
-					{ vertex.position.x, vertex.position.y, vertex.position.z },
-					{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
-					vertex.u,
-					vertex.v
-				});
+				vertices.push_back(
+					Mesh::AddVertex(
+						{ vertex.position.x, vertex.position.y, vertex.position.z },
+						{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
+						{ vertex.tangent.x, vertex.tangent.y, vertex.tangent.z, vertex.tangent.w },
+						vertex.u,
+						vertex.v
+					)
+				);
 			}
 		}
 		else {
 			for (GEMLoader::GEMStaticVertex vertex : mesh.verticesStatic) {
-				vertices.push_back(Vertex{
-					{ vertex.position.x, vertex.position.y, vertex.position.z },
-					{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
-					vertex.u,
-					vertex.v
-				});
+				vertices.push_back(
+					Mesh::AddVertex(
+						{ vertex.position.x, vertex.position.y, vertex.position.z },
+						{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
+						{ vertex.tangent.x, vertex.tangent.y, vertex.tangent.z, vertex.tangent.w },
+						vertex.u,
+						vertex.v
+					)
+				);
 			}
 		}
 

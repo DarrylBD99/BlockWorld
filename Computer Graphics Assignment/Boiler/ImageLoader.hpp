@@ -8,20 +8,10 @@
 #include <string>
 
 class ImageLoader {
-private:
-	static bool WICToDXGI(const GUID& wic, DXGI_FORMAT& out) {
-		if (IsEqualGUID(wic, GUID_WICPixelFormat32bppBGRA)) { out = DXGI_FORMAT_B8G8R8A8_UNORM; return true; }
-		if (IsEqualGUID(wic, GUID_WICPixelFormat32bppRGBA)) { out = DXGI_FORMAT_R8G8B8A8_UNORM; return true; }
-		return false;
-	}
-
 public:
 	struct ImageData {
 		std::vector<BYTE> data;
 		unsigned int width, height, bitsPerPixel, channels;
-
-		GUID wicPixelFormat;
-		DXGI_FORMAT giPixelFormat;
 	};
 
 	static bool LoadImageFromDirectory(const std::string& path, ImageData& data) {
@@ -77,8 +67,6 @@ public:
 			return false;
 		}
 
-		data.wicPixelFormat = GUID_WICPixelFormat32bppRGBA;
-		data.giPixelFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
 		data.bitsPerPixel = 32;
 		data.channels = 4;
 

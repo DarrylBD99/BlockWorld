@@ -85,7 +85,7 @@ public:
 				
 				// Render Faces if next to Air
 				if (IsBlockAir(faceX, faceY, faceZ))
-					Mesh::CreateSquare(vertices, indices, face.normal, face.up, offset);
+					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset);
 			}
 		}
 

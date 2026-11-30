@@ -19,23 +19,19 @@ private:
 
 	PSOManager psos;
 
-	ID3DBlob* vertexShader;
-	ID3DBlob* pixelShader;
-
 	ConstantBuffer vertexConstantBuffer, pixelConstantBuffer;
 
-	static void TryCompileShaderFile(const std::string shaderName, const std::string filename, ID3DBlob*& shader, const std::string entryPoint, const std::string target) {
-		if (shaders.contains(shaderName)) {
-			shader = shaders.at(shaderName);
-			return;
-		}
+	static void TryCompileShaderFile(const std::string shaderName, const std::string filename, const std::string entryPoint, const std::string target) {
+		if (shaders.contains(shaderName)) return;
 		
 		std::ifstream file(filename);
 		std::stringstream buffer;
 		buffer << file.rdbuf();
 		std::string shaderString = buffer.str();
 		
+		ID3DBlob* shader;
 		ID3DBlob* status;
+
 		HRESULT hr = D3DCompile(shaderString.c_str(), strlen(shaderString.c_str()), nullptr, nullptr, nullptr, entryPoint.c_str(), target.c_str(), 0, 0, &shader, &status);
 		if (FAILED(hr)) {
 			MessageBoxA(nullptr, (char*)status->GetBufferPointer(), "Vertex Shader Compilation Failure", 0);
@@ -46,15 +42,15 @@ private:
 
 public:
 	void CompileShaders() {
-		TryCompileShaderFile("Vertex", "Shader/Vertex.hlsl", vertexShader, "VS", "vs_5_0");
-		TryCompileShaderFile("Pixel", "Shader/Pixel.hlsl", pixelShader, "PS", "ps_5_0");
+		TryCompileShaderFile("Vertex", "Shader/Vertex.hlsl", "VS", "vs_5_0");
+		TryCompileShaderFile("Pixel", "Shader/Pixel.hlsl", "PS", "ps_5_0");
 	}
 
 	void Init(Core* core) {
 		CompileShaders();
-		psos.CreatePSO(core, "Test", vertexShader, pixelShader, Mesh::GetInputLayout());
-		vertexConstantBuffer.Init(core, vertexShader, 256, 4096);
-		pixelConstantBuffer.Init(core, pixelShader, 256, 2);
+		psos.CreatePSO(core, "Test", shaders["Vertex"], shaders["Pixel"], Mesh::GetInputLayout());
+		vertexConstantBuffer.Init(core, shaders["Vertex"], 256, 4096);
+		pixelConstantBuffer.Init(core, shaders["Pixel"], 256, 2);
 	}
 
 	void Update(const std::string& var, const void* data) {

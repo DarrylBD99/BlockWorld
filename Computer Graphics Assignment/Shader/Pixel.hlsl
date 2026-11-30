@@ -2,6 +2,7 @@ struct PS_INPUT {
     float4 Pos : SV_POSITION;
     float3 WorldPos : WORLDPOS;
     float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
 };
 
@@ -25,6 +26,5 @@ struct PS_INPUT {
 //}
 
 float4 PS(PS_INPUT input) : SV_Target0 {
-    float3 normal = normalize(input.Normal);
-    return float4(normal + 0.5, 1.0);
+    return float4(abs(normalize(input.Normal)) * 0.9f, 1.0);
 }

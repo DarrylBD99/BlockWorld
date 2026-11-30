@@ -7,6 +7,7 @@ void Mesh::CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data
 	heapprops.VisibleNodeMask = 1;
 
 	D3D12_RESOURCE_DESC desc = {};
+	memset(&desc, 0, sizeof(D3D12_RESOURCE_DESC));
 	desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
 	desc.Width = sizeInBytes;
 	desc.Height = 1;
@@ -19,17 +20,42 @@ void Mesh::CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data
 	core->UploadResource(buffer, data, sizeInBytes, finalState);
 }
 
-void Mesh::CreateSquare(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset) {
+D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayout() {
+	static const D3D12_INPUT_ELEMENT_DESC inputLayout[4] = {
+		{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0},
+		{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 }
+	};
+
+	return { inputLayout, 4 };
+}
+
+Vertex Mesh::AddVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, const float u, const float v) {
+	Vertex vertex;
+	vertex.position = position;
+	vertex.normal = normal;
+	vertex.tangent = tangent;
+	vertex.u = u;
+	vertex.v = v;
+	return vertex;
+}
+
+Vertex Mesh::AddVertex(const Vec3& position, const Vec3& normal, const Vec3& tangent, const float u, const float v) {
+	return AddVertex(position, normal, Vec4(tangent.x, tangent.y, tangent.z, 1.0f), u, v);
+}
+
+void Mesh::CreateCubePlane(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset) {
 	Vec3 right = normal.Cross(up);
 	Vec3 corner = Vec3(0.5f) + (normal - right - up) * 0.5f; // made position from a corner, saving headache on collision box
 	corner += offset;
 
 	unsigned int baseIndex = (unsigned int)vertices.size();
 
-	vertices.push_back({ corner				, normal, 0, 1});
-	vertices.push_back({ corner + up		, normal, 0, 0});
-	vertices.push_back({ corner + right + up, normal, 1, 0});
-	vertices.push_back({ corner + right		, normal, 1, 1});
+	vertices.push_back(AddVertex( corner				, normal, right, 0, 1));
+	vertices.push_back(AddVertex( corner + up			, normal, right, 0, 0));
+	vertices.push_back(AddVertex( corner + right + up	, normal, right, 1, 0));
+	vertices.push_back(AddVertex( corner + right		, normal, right, 1, 1));
 
 	indices.push_back(baseIndex);
 	indices.push_back(baseIndex + 1);
@@ -40,44 +66,63 @@ void Mesh::CreateSquare(std::vector<Vertex>& vertices, std::vector<unsigned int>
 	indices.push_back(baseIndex + 3);
 }
 
-D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayout() {
-	static const D3D12_INPUT_ELEMENT_DESC inputLayout[3] = {
-		{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0},
-		{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
-		{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 }
-	};
-
-	D3D12_INPUT_LAYOUT_DESC inputLayoutDesc;
-
-	inputLayoutDesc.NumElements = 3;
-	inputLayoutDesc.pInputElementDescs = inputLayout;
-
-	return inputLayoutDesc;
-}
-
 void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset) {
-	CreateSquare(vertices, indices, Vec3(0, 0, 1), Vec3(0, 1, 0), offset); // North
-	CreateSquare(vertices, indices, Vec3(0, 0, -1), Vec3(0, 1, 0), offset); // South
-	CreateSquare(vertices, indices, Vec3(1, 0, 0), Vec3(0, 1, 0), offset); // West
-	CreateSquare(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset); // East
-	CreateSquare(vertices, indices, Vec3(0, 1, 0), Vec3(0, 0, 1), offset); // Top
-	CreateSquare(vertices, indices, Vec3(0, -1, 0), Vec3(0, 0, 1), offset); // Bottom
+	CreateCubePlane(vertices, indices, Vec3(0, 0, 1), Vec3(0, 1, 0), offset); // North
+	CreateCubePlane(vertices, indices, Vec3(0, 0, -1), Vec3(0, 1, 0), offset); // South
+	CreateCubePlane(vertices, indices, Vec3(1, 0, 0), Vec3(0, 1, 0), offset); // West
+	CreateCubePlane(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset); // East
+	CreateCubePlane(vertices, indices, Vec3(0, 1, 0), Vec3(0, 0, 1), offset); // Top
+	CreateCubePlane(vertices, indices, Vec3(0, -1, 0), Vec3(0, 0, 1), offset); // Bottom
 }
 
-void Mesh::Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
-	unsigned int vbSize = vertices.size() * sizeof(Vertex);
-	unsigned int ibSize = indices.size() * sizeof(unsigned int);
-	indexCount = indices.size();
+void Mesh::CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset) {
+	for (int lat = 0; lat <= rings; lat++) {
+		float theta = lat * M_PI / rings;
+		float sinTheta = sinf(theta);
+		float cosTheta = cosf(theta);
+		for (int lon = 0; lon <= segments; lon++) {
+			float phi = lon * 2.0f * M_PI / segments;
+			float sinPhi = sinf(phi);
+			float cosPhi = cosf(phi);
+			Vec3 position(radius * sinTheta * cosPhi, radius * cosTheta, radius * sinTheta * sinPhi);
+			Vec3 normal = position.Normalize();
+			Vec4 tangent = Vec4(sinPhi, 0, -cosPhi, 1);
+			float u = 1.0f - (float)lon / segments;
+			float v = 1.0f - (float)lat / rings;
+			vertices.push_back(AddVertex(position + offset, normal, tangent, u, v));
 
-	CreateGPUBuffer(vertexBuffer, core, vertices.data(), vbSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+			if (lat >= rings) continue;
+			if (lon >= segments) continue;
+			int current = lat * (segments + 1) + lon;
+			int next = current + segments + 1;
+			indices.push_back(current);
+			indices.push_back(next);
+			indices.push_back(current + 1);
+			indices.push_back(current + 1);
+			indices.push_back(next);
+			indices.push_back(next + 1);
+		}
+	}
+}
+
+void Mesh::Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices) {
+	unsigned int vbSize = numVertices * vertexSizeInBytes;
+	unsigned int ibSize = numIndices * sizeof(unsigned int);
+	indexCount = numIndices;
+
+	CreateGPUBuffer(vertexBuffer, core, vertices, vbSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
 	vbView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
 	vbView.StrideInBytes = sizeof(Vertex);
 	vbView.SizeInBytes = vbSize;
 
-	CreateGPUBuffer(indexBuffer, core, indices.data(), ibSize, D3D12_RESOURCE_STATE_INDEX_BUFFER);
+	CreateGPUBuffer(indexBuffer, core, indices, ibSize, D3D12_RESOURCE_STATE_INDEX_BUFFER);
 	ibView.BufferLocation = indexBuffer->GetGPUVirtualAddress();
 	ibView.Format = DXGI_FORMAT_R32_UINT;
 	ibView.SizeInBytes = ibSize;
+}
+
+void Mesh::Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
+	Init(core, &vertices[0], vertices.size(), sizeof(Vertex), &indices[0], indices.size());
 }
 
 void Mesh::Draw(Core* core) const {

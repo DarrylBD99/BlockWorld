@@ -9,6 +9,7 @@
 struct Vertex {
 	Vec3 position;
 	Vec3 normal;
+	Vec4 tangent;
 	float u, v;
 };
 
@@ -24,10 +25,15 @@ private:
 	static void CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
 	
 public:
-	static void CreateSquare(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset = {});
 	static D3D12_INPUT_LAYOUT_DESC GetInputLayout();
-	
+	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, const float u, const float v);
+	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec3& tangent, const float u, const float v);
+
+	static void CreateCubePlane(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset = {});
 	static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {});
+	static void CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {});
+
+	void Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices);
 	void Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 	void Draw(Core* core) const;
 };
