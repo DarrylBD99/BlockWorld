@@ -1,2 +1,2 @@
 # BlockMine
-## Totally not a Minecraft Clone :)
+### Totally not a Minecraft Clone :)
