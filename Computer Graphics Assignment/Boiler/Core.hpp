@@ -1,7 +1,5 @@
 #pragma once
 
-#include "ImageLoader.hpp"
-
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
@@ -13,7 +11,7 @@
 
 class GPUFence {
 private:
-	ID3D12Fence* fence;
+	ID3D12Fence* fence = nullptr;
 	HANDLE eventHandle;
 	UINT64 value = 0;
 public:
@@ -26,6 +24,25 @@ public:
 class Barrier {
 public:
 	static void Add(ID3D12Resource* res, D3D12_RESOURCE_STATES first, D3D12_RESOURCE_STATES second, ID3D12GraphicsCommandList4* commandList);
+};
+
+class DescriptorHeap {
+private:
+	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle;
+	D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle;
+	unsigned int incrementSize = 0;
+	int used = 0;
+public:
+	D3D12_CPU_DESCRIPTOR_HANDLE GetNextCPUHandle();
+	ID3D12DescriptorHeap* heap = nullptr;
+
+	ID3D12DescriptorHeap* const* GetHeap() const { return &heap; }
+	void Init(ID3D12Device5* device, int num);
+
+	int GetUsedHeap() const { return used; }
+	int GetIncrementSize() const { return incrementSize; }
+	D3D12_CPU_DESCRIPTOR_HANDLE& GetCPUHandle() { return cpuHandle; }
+	D3D12_GPU_DESCRIPTOR_HANDLE& GetGPUHandle() { return gpuHandle; }
 };
 
 class Core {
@@ -67,6 +84,9 @@ private:
 	// Root Signature
 	ID3D12RootSignature* rootSignature;
 
+	// Descriptor Heap
+	DescriptorHeap srvHeap;
+
 	void RetrieveBestAdapter(IDXGIFactory6* factory);
 	void CreateCommandQueue();
 
@@ -100,9 +120,11 @@ public:
 	void BeginFrame();
 	void FinishFrame();
 
-	void UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint = NULL);
+	void UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOURCE_DESC& textureDesc, unsigned char** images, const unsigned int textureCount);
+	void UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState);
 	void BeginRenderPass();
 
 	ID3D12RootSignature* GetRootSignature() const;
 	int GetFrameIndex() const;
+	DescriptorHeap& GetDescriptorHeap() { return srvHeap; }
 };

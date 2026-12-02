@@ -34,7 +34,9 @@
     <ClInclude Include="Boiler\Mesh.hpp" />
     <ClInclude Include="Boiler\Pipeline.hpp" />
     <ClInclude Include="Boiler\Renderer.hpp" />
-    <ClInclude Include="Boiler\ImageLoader.hpp" />
+    <ClInclude Include="Boiler\Shader.hpp" />
+    <ClInclude Include="Boiler\Texture.hpp" />
+    <ClInclude Include="Boiler\stb_image.h" />
     <ClInclude Include="Boiler\Window.hpp" />
     <ClInclude Include="Chunk.hpp" />
   </ItemGroup>
@@ -43,6 +45,8 @@
     <None Include="Models\TRex.gem" />
   </ItemGroup>
   <ItemGroup>
+    <Image Include="BlockTextures\Dirt.png" />
+    <Image Include="BlockTextures\Temp.png" />
     <Image Include="Models\Textures\T-rex_Base_Color_alb.png" />
     <Image Include="Models\Textures\T-rex_Base_Color_nh.png" />
     <Image Include="Models\Textures\T-rex_Base_Color_rmax.png" />

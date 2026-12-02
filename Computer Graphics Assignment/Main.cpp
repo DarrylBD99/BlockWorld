@@ -42,40 +42,35 @@ public:
 	}
 };
 
-void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices) {
+void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames) {
 	for (GEMLoader::GEMMesh mesh : meshes) {
 		unsigned int indexBase = (unsigned int)vertices.size();
 
 		if (mesh.isAnimated()) {
-			for (GEMLoader::GEMAnimatedVertex vertex : mesh.verticesAnimated) {
-				vertices.push_back(
-					Mesh::AddVertex(
-						{ vertex.position.x, vertex.position.y, vertex.position.z },
-						{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
-						{ vertex.tangent.x, vertex.tangent.y, vertex.tangent.z, vertex.tangent.w },
-						vertex.u,
-						vertex.v
-					)
-				);
+			for (GEMLoader::GEMAnimatedVertex animatedVertex : mesh.verticesAnimated) {
+				Vertex vertex;
+				memcpy(&vertex, &animatedVertex, sizeof(Vertex));
+				vertex.textureIndex = 0;
+				
+				vertices.push_back(vertex);
 			}
 		}
 		else {
-			for (GEMLoader::GEMStaticVertex vertex : mesh.verticesStatic) {
-				vertices.push_back(
-					Mesh::AddVertex(
-						{ vertex.position.x, vertex.position.y, vertex.position.z },
-						{ vertex.normal.x, vertex.normal.y, vertex.normal.z },
-						{ vertex.tangent.x, vertex.tangent.y, vertex.tangent.z, vertex.tangent.w },
-						vertex.u,
-						vertex.v
-					)
-				);
+			for (GEMLoader::GEMStaticVertex staticVertex : mesh.verticesStatic) {
+				Vertex vertex;
+				memcpy(&vertex, &staticVertex, sizeof(Vertex));
+				vertex.textureIndex = 0;
+
+				vertices.push_back(vertex);
+
 			}
 		}
 
 		for (unsigned int index : mesh.indices) {
 			indices.push_back(indexBase + index);
 		}
+
+		textureFilenames.push_back(mesh.material.find("albedo").getValue());
 	}
 }
 
@@ -98,42 +93,56 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	MeshManager meshManager;
 	GEMLoader::GEMModelLoader modelLoader;
 
-	//// Trex
+	// Trex
 	std::vector<GEMLoader::GEMMesh> trexMeshes;
 	modelLoader.load("Models/TRex.gem", trexMeshes);
 	std::vector<Vertex> trexVertices;
 	std::vector<unsigned int> trexIndices;
-	GetMeshData(trexMeshes, trexVertices, trexIndices);
+	std::vector <std::string> trexTextures;
+	GetMeshData(trexMeshes, trexVertices, trexIndices, trexTextures);
 	Mesh* trex = meshManager.Add(&core, "TREX", trexVertices, trexIndices);
+	renderer.LoadTextures(&core, trexTextures);
 
-	//// Acacia
+	// Acacia
 	std::vector<GEMLoader::GEMMesh> acaciaMeshes;
 	modelLoader.load("Models/acacia_003.gem", acaciaMeshes);
 	std::vector<Vertex> acaciaVertices;
 	std::vector<unsigned int> acaciaIndices;
-	GetMeshData(acaciaMeshes, acaciaVertices, acaciaIndices);
+	std::vector <std::string> acaciaTextures;
+	GetMeshData(acaciaMeshes, acaciaVertices, acaciaIndices, acaciaTextures);
 	Mesh* acacia = meshManager.Add(&core, "ACACIA", acaciaVertices, acaciaIndices);
+	renderer.LoadTextures(&core, acaciaTextures);
 
 	std::vector<GameObject> objects = {
-		{ trex, Vec3(0, 4, 0), 0.01f },
-		{ acacia, Vec3(-5, 0, 0), 0.02f },
+		{ trex, Vec3(0, 4, 0), 0.01f, trexTextures },
+		{ acacia, Vec3(-5, 0, 0), 0.02f, acaciaTextures },
 	};
 
 	// Chunk Test
 	Chunk chunk;
-	//for (unsigned int z = 0; z < chunk.CHUNK_SIZE; z++)
-	//	for (unsigned int y = 0; y < chunk.CHUNK_SIZE; y++)
-	//		for (unsigned int x = 0; x < chunk.CHUNK_SIZE; x++) {
-	//			if (x <= 0 || (x + 1) >= chunk.CHUNK_SIZE ||
-	//				y <= 0 || (y + 1) >= chunk.CHUNK_SIZE ||
-	//				z <= 0 || (z + 1) >= chunk.CHUNK_SIZE)
 
-	//				chunk.SetBlock(x, y, z, BlockType::Temp);
-	//		}
+	unsigned int innerCube = 5;
+	for (unsigned int z = 0; z < chunk.CHUNK_SIZE; z++)
+		for (unsigned int y = 0; y < chunk.CHUNK_SIZE; y++)
+			for (unsigned int x = 0; x < chunk.CHUNK_SIZE; x++) {
+				if (x <= 0 || (x + 1) >= chunk.CHUNK_SIZE ||
+					y <= 0 || (y + 1) >= chunk.CHUNK_SIZE ||
+					z <= 0 || (z + 1) >= chunk.CHUNK_SIZE)
 
-	for (unsigned int i = 0; i < chunk.DATA_SIZE; i++) {
-		chunk.SetBlock(i, BlockType::Temp);
-	}
+					chunk.SetBlock(x, y, z, BlockType::Temp);
+
+				else if (x >= innerCube && x < chunk.CHUNK_SIZE - innerCube &&
+						 y >= innerCube && y < chunk.CHUNK_SIZE - innerCube &&
+						 z >= innerCube && z < chunk.CHUNK_SIZE - innerCube)
+
+					chunk.SetBlock(x, y, z, BlockType::Dirt);
+			}
+
+	//for (unsigned int i = 0; i < chunk.DATA_SIZE; i++) {
+	//	chunk.SetBlock(i, BlockType::Temp);
+	//}
+
+	renderer.LoadTextures(&core, Chunk::TextureList);
 	objects.push_back(chunk.CreateGameObject(&core, &meshManager));
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);

@@ -10,13 +10,21 @@
 
 enum BlockType {
 	Air = 0,
-	Temp = 1
+	Temp = 1,
+	Dirt = 2,
 };
 
 class Chunk {
 public:
-	static constexpr unsigned int CHUNK_SIZE = 16;
+	static constexpr unsigned int CHUNK_SIZE = 32;
 	static constexpr unsigned int DATA_SIZE = CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE;
+
+	static inline const std::vector<std::string> TextureList = {
+		"BlockTextures/Temp.png",
+		"BlockTextures/Dirt.png",
+		//"BlockTextures/GrassSide.png",
+		//"BlockTextures/GrassTop.png"
+	};
 
 private:
 	union {
@@ -38,6 +46,17 @@ private:
 		{ Vec3(0,-1, 0), Vec3(0, 0, 1) }   // bottom
 	};
 
+	struct BlockData {
+		bool isSolid = true;
+		std::vector<unsigned int> textureIndex;
+	};
+
+	static inline const std::unordered_map<BlockType, BlockData> blockData = {
+		{ BlockType::Air , { false } },
+		{ BlockType::Temp , { true, { 0, 0, 0, 0, 0, 0 } } },
+		{ BlockType::Dirt , { true, { 1, 1, 1, 1, 1, 1 } } },
+	};
+
 public:
 	void SetBlock(const int index, const BlockType blockID) {
 		if (index < 0 || index > DATA_SIZE) {
@@ -54,17 +73,21 @@ public:
 		SetBlock(index, blockID);
 	}
 
-	bool IsBlockAir(const int index) {
-		if (index < 0 || index > DATA_SIZE) return true;
-
-		return chunkData.d1[index] == BlockType::Air;
+	bool IsBlockSolid(const BlockType& blockType) const {
+		return blockData.at(blockType).isSolid;
 	}
 
-	bool IsBlockAir(const int x, const int y, const int z) {
-		if (x < 0 || y < 0 || z < 0 || x >= CHUNK_SIZE || y >= CHUNK_SIZE || z >= CHUNK_SIZE)
-			return true;
+	bool IsBlockSolid(const int index) const {
+		if (index < 0 || index > DATA_SIZE) return false;
 
-		return chunkData.d3[z][y][x] == BlockType::Air;
+		return IsBlockSolid(chunkData.d1[index]);
+	}
+
+	bool IsBlockSolid(const int x, const int y, const int z) const {
+		if (x < 0 || y < 0 || z < 0 || x >= CHUNK_SIZE || y >= CHUNK_SIZE || z >= CHUNK_SIZE)
+			return false;
+
+		return IsBlockSolid(chunkData.d3[z][y][x]);
 	}
 
 	GameObject CreateGameObject(Core* core, MeshManager* meshManager) {
@@ -72,25 +95,29 @@ public:
 		std::vector<unsigned int> indices;
 
 		for (unsigned int i = 0; i < DATA_SIZE; i++) {
-			if (IsBlockAir(i)) continue;
+			const BlockData& block = blockData.at(chunkData.d1[i]);
+
+			if (!block.isSolid) continue;
 			int z = i % CHUNK_SIZE;
 			int y = (i / CHUNK_SIZE) % CHUNK_SIZE;
 			int x = i / (CHUNK_SIZE * CHUNK_SIZE);
 
 			Vec3 offset{ float(x), float(y), float(z) };
-			for (const CubeFace& face : cubeFaces) { // loop through each face
+			for (unsigned int i = 0; i < 6; i++) { // loop through each face
+				CubeFace face = cubeFaces[i];
+				
 				int faceX = x + (int)face.normal.x;
 				int faceY = y + (int)face.normal.y;
 				int faceZ = z + (int)face.normal.z;
 				
 				// Render Faces if next to Air
-				if (IsBlockAir(faceX, faceY, faceZ))
-					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset);
+				if (!IsBlockSolid(faceX, faceY, faceZ))
+					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset, block.textureIndex[i]);
 			}
 		}
 
 		Mesh* mesh = meshManager->Add(core, "Chunk", vertices, indices);
 
-		return { mesh, Vec3{ 0.0f } };
+		return { mesh, Vec3{ 0.0f }, 1.0f, TextureList };
 	}
 };

@@ -9,6 +9,7 @@ struct VS_INPUT {
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
+    uint TextureIndex : TEXINDEX;
 };
 
 struct PS_INPUT {
@@ -17,6 +18,7 @@ struct PS_INPUT {
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
+    nointerpolation uint TextureIndex : TEXINDEX;
 };
 
 PS_INPUT VS(VS_INPUT input) {
@@ -32,6 +34,8 @@ PS_INPUT VS(VS_INPUT input) {
     output.Tangent.w = input.Tangent.w;
 
     output.UV = input.UV;
+
+    output.TextureIndex = input.TextureIndex;
     
     return output;
 }

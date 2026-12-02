@@ -34,6 +34,25 @@ void Barrier::Add(ID3D12Resource* res, D3D12_RESOURCE_STATES first, D3D12_RESOUR
 	commandList->ResourceBarrier(1, &rb);
 }
 
+D3D12_CPU_DESCRIPTOR_HANDLE DescriptorHeap::GetNextCPUHandle() {
+	if (used > 0) cpuHandle.ptr += incrementSize;
+
+	used++;
+	return cpuHandle;
+}
+
+void DescriptorHeap::Init(ID3D12Device5* device, int num) {
+	D3D12_DESCRIPTOR_HEAP_DESC uavcbvHeapDesc = {};
+	uavcbvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+	uavcbvHeapDesc.NumDescriptors = num;
+	uavcbvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+	device->CreateDescriptorHeap(&uavcbvHeapDesc, IID_PPV_ARGS(&heap));
+	cpuHandle = heap->GetCPUDescriptorHandleForHeapStart();
+	gpuHandle = heap->GetGPUDescriptorHandleForHeapStart();
+	incrementSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+	used = 0;
+}
+
 void Core::RetrieveBestAdapter(IDXGIFactory6* factory) {
 	// Get all adapters
 	IDXGIAdapter1* adapterf;
@@ -52,7 +71,7 @@ void Core::RetrieveBestAdapter(IDXGIFactory6* factory) {
 	{
 		DXGI_ADAPTER_DESC desc;
 		adapters[i]->GetDesc(&desc);
-		if (desc.DedicatedVideoMemory > maxVideoMemory) {
+		if (desc.DedicatedVideoMemory > unsigned long long(maxVideoMemory)) {
 			maxVideoMemory = desc.DedicatedVideoMemory;
 			useAdapterIndex = i;
 		}
@@ -197,10 +216,42 @@ void Core::CreateRootSignature() {
 	rootParameterCBPS.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 	parameters.push_back(rootParameterCBPS);
 
+	// Range of Textures
+	D3D12_DESCRIPTOR_RANGE srvRange = {};
+	srvRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+	srvRange.NumDescriptors = 8; // number of SRVs (t0 –t7)
+	srvRange.BaseShaderRegister = 0; // starting at t0
+	srvRange.RegisterSpace = 0;
+	srvRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+	D3D12_ROOT_PARAMETER rootParameterTex;
+	rootParameterTex.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+	rootParameterTex.DescriptorTable.NumDescriptorRanges = 1;
+	rootParameterTex.DescriptorTable.pDescriptorRanges = &srvRange;
+	rootParameterTex.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+	parameters.push_back(rootParameterTex);
+
+	// Samplers
+	D3D12_STATIC_SAMPLER_DESC staticSampler = {};
+	staticSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_POINT;
+	staticSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+	staticSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+	staticSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+	staticSampler.MipLODBias = 0;
+	staticSampler.MaxAnisotropy = 1;
+	staticSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+	staticSampler.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK;
+	staticSampler.MinLOD = 0.0f;
+	staticSampler.MaxLOD = D3D12_FLOAT32_MAX;
+	staticSampler.ShaderRegister = 0;
+	staticSampler.RegisterSpace = 0;
+	staticSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+	
 	D3D12_ROOT_SIGNATURE_DESC desc = {};
 	desc.NumParameters = UINT(parameters.size());
 	desc.pParameters = &parameters[0];
 	desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+	desc.NumStaticSamplers = 1;
+	desc.pStaticSamplers = &staticSampler;
 
 	ID3DBlob* serialized;
 	ID3DBlob* error;
@@ -245,6 +296,8 @@ void Core::Init(HWND hwnd, const int width_, const int height_) {
 	CreateScissorRect();
 
 	CreateRootSignature();
+
+	srvHeap.Init(device, 16384);
 }
 
 void Core::ResetCommandList() {
@@ -324,7 +377,88 @@ void Core::FinishFrame() {
 	swapchain->Present(1, 0);
 }
 
-void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint) {
+void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOURCE_DESC& textureDesc, unsigned char** images, const unsigned int textureCount) {
+	if (textureCount == 0)
+		return;
+
+	std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> footprints(textureCount);
+	std::vector<UINT> numRows(textureCount);
+	std::vector<UINT64> rowSizes(textureCount);
+
+	unsigned long long totalBytes = 0;
+
+	device->GetCopyableFootprints(&textureDesc, 0, textureCount, 0, footprints.data(), numRows.data(), rowSizes.data(), &totalBytes);
+
+	// Manually create a single upload buffer for the entire Texture2DArray
+	// It requires each texture to be copied to corresponding subresource unlike individual texture uploads
+	ID3D12Resource* uploadBuffer = nullptr;
+	D3D12_HEAP_PROPERTIES heapProps = {};
+	heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
+
+	D3D12_RESOURCE_DESC bufferDesc = {};
+	bufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+	bufferDesc.Width = totalBytes;
+	bufferDesc.Height = 1;
+	bufferDesc.DepthOrArraySize = 1;
+	bufferDesc.MipLevels = 1;
+	bufferDesc.SampleDesc.Count = 1;
+	bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+
+	HRESULT hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
+
+	if (FAILED(hr)) {
+		MessageBoxA(nullptr, "Failed to create texture array upload buffer", "Texture Array Upload Error", 0);
+		exit(0);
+	}
+
+	void* mappedData = nullptr;
+	hr = uploadBuffer->Map(0, nullptr, &mappedData);
+
+	if (FAILED(hr) || mappedData == nullptr) {
+		uploadBuffer->Release();
+		MessageBoxA(nullptr, "Failed to map texture array upload buffer", "Texture Array Upload Error", 0);
+		exit(0);
+	}
+
+	for (unsigned int i = 0; i < textureCount; i++) {
+		const unsigned char* src = images[i];
+		unsigned char* dst = (unsigned char*)mappedData + footprints[i].Offset;
+		const unsigned int rowPitch = footprints[i].Footprint.RowPitch;
+		const unsigned long long rowSize = rowSizes[i];
+
+		for (unsigned int row = 0; row < numRows[i]; row++) {
+			memcpy(dst + row * rowPitch, src + row * rowSize, rowSize);
+		}
+	}
+
+	uploadBuffer->Unmap(0, nullptr);
+
+	ResetCommandList();
+
+	for (unsigned int i = 0; i < textureCount; i++) {
+
+		D3D12_TEXTURE_COPY_LOCATION src = {};
+		src.pResource = uploadBuffer;
+		src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+		src.PlacedFootprint = footprints[i];
+
+		D3D12_TEXTURE_COPY_LOCATION dst = {};
+		dst.pResource = textureArrayRes;
+		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+		dst.SubresourceIndex = i;
+
+		GetCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+	}
+
+	Barrier::Add(textureArrayRes, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, GetCommandList());
+
+	RunCommandList();
+	FlushGraphicsQueue();
+
+	uploadBuffer->Release();
+}
+
+void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState) {
 	HRESULT hr;
 	
 	// Allocate GPU Memory
@@ -349,27 +483,23 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 
 	// Get Vertex Data in GPU Memory
 	void* mappedData = nullptr;
-	uploadBuffer->Map(0, nullptr, &mappedData);
+	hr = uploadBuffer->Map(0, nullptr, &mappedData);
+
+	if (FAILED(hr) || mappedData == nullptr) {
+		uploadBuffer->Release();
+		MessageBoxA(nullptr, "Failed to map upload buffer", "Error", 0);
+		return;
+	}
+
+	
 	memcpy(mappedData, data, size);
+	
 	uploadBuffer->Unmap(0, nullptr);
 
 	// Copy to Upload Heap
 	ResetCommandList();
-	if (texFootprint != nullptr) {
-		D3D12_TEXTURE_COPY_LOCATION src = {};
-		src.pResource = uploadBuffer;
-		src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-		src.PlacedFootprint = *texFootprint;
-		D3D12_TEXTURE_COPY_LOCATION dst = {};
-		dst.pResource = dstResource;
-		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-		dst.SubresourceIndex = 0;
-		GetCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
-	}
-	else {
-		GetCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
-	}
-
+	GetCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
+	
 	// Copy from Upload Heap to GPU
 	Barrier::Add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, GetCommandList());
 
@@ -382,6 +512,7 @@ void Core::BeginRenderPass() {
 	GetCommandList()->RSSetViewports(1, &viewport);
 	GetCommandList()->RSSetScissorRects(1, &scissorRect);
 	GetCommandList()->SetGraphicsRootSignature(rootSignature);
+	GetCommandList()->SetDescriptorHeaps(1, srvHeap.GetHeap());
 }
 
 int Core::GetFrameIndex() const {

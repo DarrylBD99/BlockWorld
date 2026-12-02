@@ -4,71 +4,53 @@
 #include "Mesh.hpp"
 #include "ConstantBuffer.hpp"
 #include "Pipeline.hpp"
+#include "Shader.hpp"
+#include "Texture.hpp"
 #include "Core.hpp"
 
 #include <d3d12.h>
 #include <unordered_map>
 #include <vector>
 #include <string>
-#include <fstream>
-#include <sstream>
 
 class Renderer {
 private:
-	inline static std::unordered_map<std::string, ID3DBlob*> shaders;
-
 	PSOManager psos;
-
-	ConstantBuffer vertexConstantBuffer, pixelConstantBuffer;
-
-	static void TryCompileShaderFile(const std::string shaderName, const std::string filename, const std::string entryPoint, const std::string target) {
-		if (shaders.contains(shaderName)) return;
-		
-		std::ifstream file(filename);
-		std::stringstream buffer;
-		buffer << file.rdbuf();
-		std::string shaderString = buffer.str();
-		
-		ID3DBlob* shader;
-		ID3DBlob* status;
-
-		HRESULT hr = D3DCompile(shaderString.c_str(), strlen(shaderString.c_str()), nullptr, nullptr, nullptr, entryPoint.c_str(), target.c_str(), 0, 0, &shader, &status);
-		if (FAILED(hr)) {
-			MessageBoxA(nullptr, (char*)status->GetBufferPointer(), "Vertex Shader Compilation Failure", 0);
-			exit(0);
-		}
-		shaders[shaderName] = shader;
-	}
+	ShaderManager shaders;
+	TextureManager textures;
 
 public:
-	void CompileShaders() {
-		TryCompileShaderFile("Vertex", "Shader/Vertex.hlsl", "VS", "vs_5_0");
-		TryCompileShaderFile("Pixel", "Shader/Pixel.hlsl", "PS", "ps_5_0");
-	}
+	TextureManager& GetTextures() { return textures; }
+	ShaderManager& GetShaders() { return shaders; }
 
 	void Init(Core* core) {
-		CompileShaders();
-		psos.CreatePSO(core, "Test", shaders["Vertex"], shaders["Pixel"], Mesh::GetInputLayout());
-		vertexConstantBuffer.Init(core, shaders["Vertex"], 256, 4096);
-		pixelConstantBuffer.Init(core, shaders["Pixel"], 256, 2);
+		shaders.Load(core, "Static", "Shader/Vertex.hlsl", "Shader/Pixel.hlsl");
+		psos.CreatePSO(core, "Static", shaders.GetVS("Static"), shaders.GetPS("Static"), Mesh::GetInputLayout());
 	}
 
 	void Update(const std::string& var, const void* data) {
-		vertexConstantBuffer.Update(var, data);
-		pixelConstantBuffer.Update(var, data);
+		shaders.Update("Static", var, data);
+	}
+
+	void LoadTextures(Core* core, const std::vector<std::string>& textureFilenames) {
+		textures.LoadTextures(core, textureFilenames);
 	}
 
 	void Draw(Core* core, const std::vector<GameObject>& objects, const Matrix& viewProjection) {
 		core->BeginRenderPass();
-		psos.Bind(core, "Test");
+		psos.Bind(core, "Static");
 
 		for (const GameObject& obj : objects) {
 			Matrix world = obj.World();
-			vertexConstantBuffer.Update("World", &world);
-			vertexConstantBuffer.Update("ViewProjection", &viewProjection);
-			core->GetCommandList()->SetGraphicsRootConstantBufferView(0, vertexConstantBuffer.GetGPUAddress());
+			shaders.Update("Static", "World", &world);
+			shaders.Update("Static", "ViewProjection", &viewProjection);
+			shaders.Apply(core, "Static");
+
+			for (std::string textureFilename : obj.textureFilenames) {
+				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
+			}
+
 			obj.mesh->Draw(core);
-			vertexConstantBuffer.Next();
 		}
 	}
 };

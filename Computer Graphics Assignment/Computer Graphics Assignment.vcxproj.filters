@@ -28,6 +28,9 @@
     <Filter Include="Source Files\Shader">
       <UniqueIdentifier>{c4ef9409-6e09-4c70-97ea-2ba85402a7f8}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Resource Files\BlockTextures">
+      <UniqueIdentifier>{ab248b43-538f-446d-bb12-a7ae4dc88a1d}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
@@ -74,6 +77,18 @@
     <ClInclude Include="Boiler\Renderer.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+    <ClInclude Include="Chunk.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\stb_image.h">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\Texture.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\Shader.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Models\acacia_003.gem">
@@ -107,6 +122,12 @@
     </Image>
     <Image Include="Models\Textures\T-rex_Base_Color_rmax.png">
       <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="BlockTextures\Temp.png">
+      <Filter>Resource Files\BlockTextures</Filter>
+    </Image>
+    <Image Include="BlockTextures\Dirt.png">
+      <Filter>Resource Files\BlockTextures</Filter>
     </Image>
   </ItemGroup>
 </Project>
