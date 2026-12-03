@@ -160,6 +160,14 @@ class Vec3 {
 
             return *this;
         }
+
+        bool operator==(const Vec3& value) const {
+            return x == value.x && y == value.y && z == value.z;
+        }
+
+        bool operator!=(const Vec3& value) const {
+            return x != value.x || y != value.y || z != value.z;
+        }
 };
 
 inline float Dot(const Vec3& a, const Vec3& b) {

@@ -3,12 +3,15 @@
 #include "Math.h"
 #include "Boiler/Mesh.hpp"
 
+#define DB_PERLIN_IMPL
+#include "Boiler/db_perlin.hpp"
+
 #include <d3d12.h>
 #include <vector>
 #include <cmath>
 #include <string>
 
-enum BlockType {
+enum BlockType : uint8_t {
 	Air = 0,
 	Temp = 1,
 	Dirt = 2,
@@ -16,8 +19,12 @@ enum BlockType {
 
 class Chunk {
 public:
+	Vec3 worldPosition;
+	static constexpr float NOISE_FREQUENCY = 0.01f;
+
 	static constexpr unsigned int CHUNK_SIZE = 32;
 	static constexpr unsigned int DATA_SIZE = CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE;
+	static constexpr unsigned int WORLD_HEIGHT = 60;
 
 	static inline const std::vector<std::string> TextureList = {
 		"BlockTextures/Temp.png",
@@ -27,6 +34,8 @@ public:
 	};
 
 private:
+	std::string meshName = "CHUNK";
+
 	union {
 		BlockType d1[DATA_SIZE] = {};
 		BlockType d3[CHUNK_SIZE][CHUNK_SIZE][CHUNK_SIZE];
@@ -58,6 +67,38 @@ private:
 	};
 
 public:
+	void InitChunk(Vec3 chunkPosition) {
+		meshName = "Chunk_" +
+			std::to_string((int)chunkPosition.x) + "_" +
+			std::to_string((int)chunkPosition.y) + "_" +
+			std::to_string((int)chunkPosition.z);
+
+		worldPosition = chunkPosition * CHUNK_SIZE ;
+
+		unsigned int x = 0;
+		unsigned int z = 0;
+
+		for (unsigned int i = 0; i < CHUNK_SIZE * CHUNK_SIZE; i++) {
+			float noiseBase = db::perlin((x + worldPosition.x) * NOISE_FREQUENCY, (z + worldPosition.z) * NOISE_FREQUENCY);
+			float terrainElevation = noiseBase * WORLD_HEIGHT * 0.6f;
+			float localHeight = terrainElevation - worldPosition.y;
+			bool hasDirtOnTop = (localHeight < CHUNK_SIZE);
+
+			unsigned int yMax = std::ceil(std::clamp(localHeight, 0.0f, (float)CHUNK_SIZE));
+
+			for (unsigned int y = 0; y < yMax; y++) {
+				BlockType blockType = (hasDirtOnTop && y == (yMax - 1)) ? BlockType::Temp : BlockType::Dirt;
+				SetBlock(x, y, z, blockType);
+			}
+
+			x += 1;
+			if (x >= CHUNK_SIZE) {
+				x -= CHUNK_SIZE;
+				z += 1;
+			}
+		}
+	}
+
 	void SetBlock(const int index, const BlockType blockID) {
 		if (index < 0 || index > DATA_SIZE) {
 			std::string message = "Chunk Data Index " + std::to_string(index) + " out of bounds";
@@ -69,7 +110,7 @@ public:
 	}
 	
 	void SetBlock(const int x, const int y, const int z, const BlockType blockID) {
-		int index = z + CHUNK_SIZE * (y + CHUNK_SIZE * x);
+		int index = x + CHUNK_SIZE * (y + CHUNK_SIZE * z);
 		SetBlock(index, blockID);
 	}
 
@@ -90,7 +131,7 @@ public:
 		return IsBlockSolid(chunkData.d3[z][y][x]);
 	}
 
-	GameObject CreateGameObject(Core* core, MeshManager* meshManager) {
+	Mesh* GenerateMesh(Core* core, MeshManager* meshManager) {
 		std::vector<Vertex> vertices;
 		std::vector<unsigned int> indices;
 
@@ -98,26 +139,83 @@ public:
 			const BlockData& block = blockData.at(chunkData.d1[i]);
 
 			if (!block.isSolid) continue;
-			int z = i % CHUNK_SIZE;
+			int x = i % CHUNK_SIZE;
 			int y = (i / CHUNK_SIZE) % CHUNK_SIZE;
-			int x = i / (CHUNK_SIZE * CHUNK_SIZE);
+			int z = i / (CHUNK_SIZE * CHUNK_SIZE);
 
 			Vec3 offset{ float(x), float(y), float(z) };
-			for (unsigned int i = 0; i < 6; i++) { // loop through each face
-				CubeFace face = cubeFaces[i];
-				
+			for (unsigned int f = 0; f < 6; f++) { // loop through each face
+				CubeFace face = cubeFaces[f];
+
 				int faceX = x + (int)face.normal.x;
 				int faceY = y + (int)face.normal.y;
 				int faceZ = z + (int)face.normal.z;
-				
+
 				// Render Faces if next to Air
 				if (!IsBlockSolid(faceX, faceY, faceZ))
-					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset, block.textureIndex[i]);
+					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset, block.textureIndex[f]);
 			}
 		}
 
-		Mesh* mesh = meshManager->Add(core, "Chunk", vertices, indices);
+		return meshManager->Add(core, meshName, vertices, indices);
+	}
 
-		return { mesh, Vec3{ 0.0f }, 1.0f, TextureList };
+	Mesh* GetMesh(Core* core, MeshManager* meshManager) {
+		Mesh* mesh = meshManager->Get(meshName);
+
+		if (mesh == nullptr)
+			mesh = GenerateMesh(core, meshManager);
+
+		return mesh;
+	}
+
+	GameObject CreateGameObject(Core* core, MeshManager* meshManager) {
+		Mesh* mesh = GetMesh(core, meshManager);
+		return { mesh, worldPosition, 1.0f, TextureList };
+	}
+};
+
+struct ChunkCoord {
+	int x = 0, y = 0, z = 0;
+
+	bool operator==(const ChunkCoord&) const = default;
+
+	void GetFromVec3(const Vec3& vec) {
+		x = vec.x;
+		y = vec.y;
+		z = vec.z;
+	}
+};
+
+template <>
+struct std::hash<ChunkCoord> {
+	size_t operator()(const ChunkCoord& coord) const {
+		return ((size_t)(unsigned)coord.x) ^ ((size_t)(unsigned)coord.y << 12) ^ ((size_t)(unsigned)coord.z << 24);
+	}
+};
+
+class ChunkGenerator {
+private:
+	double heightMap;
+	
+	std::unordered_map<ChunkCoord, Chunk> chunks;
+
+public:
+
+	void Init(Core* core, Renderer* renderer) {
+		renderer->LoadTextures(core, Chunk::TextureList);
+	}
+
+	Chunk GenerateChunk(Vec3 chunkPosition) {
+		ChunkCoord chunkCoord;
+		chunkCoord.GetFromVec3(chunkPosition);
+
+		if (chunks.contains(chunkCoord)) return chunks.at(chunkCoord);
+
+		// Generate Chunk
+		Chunk& chunk = chunks[chunkCoord];
+		chunk.InitChunk(chunkPosition);
+
+		return chunk;
 	}
 };

@@ -76,88 +76,49 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 
 float mouseSensitivity = 0.002f;
 float moveSpeed = 10.0f;
+float dt;
+
+int width, height;
+
+Vec3 playerPosition(0, 0, -5);
+Vec3 lookingDirection;
+
+Window win;
+Core core;
+Renderer renderer;
+MeshManager meshManager;
+GEMLoader::GEMModelLoader modelLoader;
+
+bool gameRunning = true;
+
+int chunkRenderDistance = 2;
+std::vector<GameObject> chunks = {};
 
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
-	Window win;
 	win.Init("My Window", 1024, 1024, 0, 0);
 
-	int width = win.GetWidth();
-	int height = win.GetHeight();
+	width = win.GetWidth();
+	height = win.GetHeight();
 
-	Core core;
 	core.Init(win.GetWindowHandler(), width, height);
 
-	Renderer renderer;
 	renderer.Init(&core);
 
-	MeshManager meshManager;
-	GEMLoader::GEMModelLoader modelLoader;
-
-	// Trex
-	std::vector<GEMLoader::GEMMesh> trexMeshes;
-	modelLoader.load("Models/TRex.gem", trexMeshes);
-	std::vector<Vertex> trexVertices;
-	std::vector<unsigned int> trexIndices;
-	std::vector <std::string> trexTextures;
-	GetMeshData(trexMeshes, trexVertices, trexIndices, trexTextures);
-	Mesh* trex = meshManager.Add(&core, "TREX", trexVertices, trexIndices);
-	renderer.LoadTextures(&core, trexTextures);
-
-	// Acacia
-	std::vector<GEMLoader::GEMMesh> acaciaMeshes;
-	modelLoader.load("Models/acacia_003.gem", acaciaMeshes);
-	std::vector<Vertex> acaciaVertices;
-	std::vector<unsigned int> acaciaIndices;
-	std::vector <std::string> acaciaTextures;
-	GetMeshData(acaciaMeshes, acaciaVertices, acaciaIndices, acaciaTextures);
-	Mesh* acacia = meshManager.Add(&core, "ACACIA", acaciaVertices, acaciaIndices);
-	renderer.LoadTextures(&core, acaciaTextures);
-
-	std::vector<GameObject> objects = {
-		{ trex, Vec3(0, 4, 0), 0.01f, trexTextures },
-		{ acacia, Vec3(-5, 0, 0), 0.02f, acaciaTextures },
-	};
-
-	// Chunk Test
-	Chunk chunk;
-
-	unsigned int innerCube = 5;
-	for (unsigned int z = 0; z < chunk.CHUNK_SIZE; z++)
-		for (unsigned int y = 0; y < chunk.CHUNK_SIZE; y++)
-			for (unsigned int x = 0; x < chunk.CHUNK_SIZE; x++) {
-				if (x <= 0 || (x + 1) >= chunk.CHUNK_SIZE ||
-					y <= 0 || (y + 1) >= chunk.CHUNK_SIZE ||
-					z <= 0 || (z + 1) >= chunk.CHUNK_SIZE)
-
-					chunk.SetBlock(x, y, z, BlockType::Temp);
-
-				else if (x >= innerCube && x < chunk.CHUNK_SIZE - innerCube &&
-						 y >= innerCube && y < chunk.CHUNK_SIZE - innerCube &&
-						 z >= innerCube && z < chunk.CHUNK_SIZE - innerCube)
-
-					chunk.SetBlock(x, y, z, BlockType::Dirt);
-			}
-
-	//for (unsigned int i = 0; i < chunk.DATA_SIZE; i++) {
-	//	chunk.SetBlock(i, BlockType::Temp);
-	//}
-
-	renderer.LoadTextures(&core, Chunk::TextureList);
-	objects.push_back(chunk.CreateGameObject(&core, &meshManager));
+	std::vector<GameObject> objects = {};
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
-	Vec3 cameraPosition(0, 0, -5);
 	Vec3 forward(0, 0, 1);
 	float yaw = 0, pitch = 0;
 
 	Timer timer;
-	float dt;
+	Vec3 playerChunkPos;
 
-	//Vec4 lights[4];
-	//float time = 0;
 	win.LockMouse(true);
 
-	while (true) {
+	ChunkGenerator chunkGenerator;
+	chunkGenerator.Init(&core, &renderer);
+
+	while (gameRunning) {
 		win.ProcessMessages();
 
 		dt = timer.dt();
@@ -179,13 +140,12 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		if (win.IsKeyPressed(VK_SPACE)) velocity.y += 1.0f;
 		if (win.IsKeyPressed(VK_SHIFT)) velocity.y -= 1.0f;
 
-		cameraPosition += velocity * (moveSpeed * dt);
-
-		Vec3 lookingDirection = (rotationY * rotationX).MulVec(forward);
+		playerPosition += velocity * (moveSpeed * dt);
+		lookingDirection = (rotationY * rotationX).MulVec(forward);
 
 		pitch = std::clamp(pitch, -1.5f, 1.5f);
 
-		Matrix view = Matrix::LookatMatrix(cameraPosition, cameraPosition + lookingDirection, Vec3(0, 1, 0));
+		Matrix view = Matrix::LookatMatrix(playerPosition, playerPosition + lookingDirection, Vec3(0, 1, 0));
 		Matrix viewProjection = projection * view;
 		
 		//time += dt;
@@ -196,11 +156,38 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
 		//}
 
+		// Generate Chunks
+
+		Vec3 currentPlayerChunkPos;
+		currentPlayerChunkPos.x = std::floor(playerPosition.x / Chunk::CHUNK_SIZE);
+		currentPlayerChunkPos.y = std::floor(playerPosition.y / Chunk::CHUNK_SIZE);
+		currentPlayerChunkPos.z = std::floor(playerPosition.z / Chunk::CHUNK_SIZE);
+
+		if (playerChunkPos != currentPlayerChunkPos) {
+			playerChunkPos = currentPlayerChunkPos;
+			chunks.clear();
+		}
+
+		if (chunks.empty()) {
+			for (int i = 0; i < chunkRenderDistance; i++) {
+				for (int x = playerChunkPos.x - i; x <= playerChunkPos.x + i; x++) {
+					for (int y = playerChunkPos.y - i; y <= playerChunkPos.y + i; y++) {
+						for (int z = playerChunkPos.z - i; z <= playerChunkPos.z + i; z++) {
+							Chunk chunk = chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
+							chunks.push_back(chunk.CreateGameObject(&core, &meshManager));
+						}
+					}
+				}
+			}
+		}
+
 		core.BeginFrame();
 		if (win.IsKeyPressed(VK_ESCAPE)) {
+			gameRunning = false;
 			break;
 		}
 		renderer.Draw(&core, objects, viewProjection);
+		renderer.Draw(&core, chunks, viewProjection);
 		core.FinishFrame();
 	}
 	core.FlushGraphicsQueue();

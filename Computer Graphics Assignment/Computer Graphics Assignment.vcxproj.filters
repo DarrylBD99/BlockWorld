@@ -89,6 +89,9 @@
     <ClInclude Include="Boiler\Shader.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+    <ClInclude Include="Boiler\db_perlin.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Models\acacia_003.gem">
