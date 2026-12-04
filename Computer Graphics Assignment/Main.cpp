@@ -10,6 +10,7 @@
 #include <mutex>
 #include <functional>
 #include <queue>
+#include <atomic>
 
 // Forces Application to use NVidia GPU
 extern "C" {
@@ -94,11 +95,11 @@ Renderer renderer;
 MeshManager meshManager;
 GEMLoader::GEMModelLoader modelLoader;
 
-bool gameRunning = true;
-
 int chunkRenderDistance = 12;
 std::queue<Chunk*> chunkQueue;
 std::mutex chunksMutex;
+
+std::atomic<bool> gameRunning{ true };
 
 void GenerateWorld(ChunkGenerator& chunkGenerator) {
 	Vec3* playerChunkPos = nullptr;
@@ -120,6 +121,8 @@ void GenerateWorld(ChunkGenerator& chunkGenerator) {
 			for (int x = playerChunkPos->x - i; x <= playerChunkPos->x + i; x++) {
 				for (int y = playerChunkPos->y - i; y <= playerChunkPos->y + i; y++) {
 					for (int z = playerChunkPos->z - i; z <= playerChunkPos->z + i; z++) {
+						if (!gameRunning) return; // Allows game closing when loop still running
+
 						const int dx = std::abs(x - playerChunkPos->x);
 						const int dy = std::abs(y - playerChunkPos->y);
 						const int dz = std::abs(z - playerChunkPos->z);
