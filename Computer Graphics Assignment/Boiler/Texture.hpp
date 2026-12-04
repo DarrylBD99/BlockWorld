@@ -120,7 +120,9 @@ public:
 		unsigned int index = unsigned int(textureArrays.size()) - 1;
 
 		for (std::string filename : filenames) {
-			if (textures.contains(filename)) continue;
+			auto it = textures.find(filename);
+			if (it != textures.end()) continue;
+
 			textures.insert({ filename, index });
 		}
 	}

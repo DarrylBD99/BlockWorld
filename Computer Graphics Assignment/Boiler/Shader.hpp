@@ -67,9 +67,10 @@ private:
 
 public:
 	Shader* Load(Core* core, const std::string& name, const std::string& vsFile, const std::string& psFile, const unsigned int maxDrawCalls = 4096) {
-		if (shaders.contains(name)) return &shaders.at(name);
+		auto [it, inserted] = shaders.try_emplace(name);
+		if (!inserted) return &it->second;
 
-		Shader& shader = shaders[name];
+		Shader& shader = it->second;
 
 		shader.vs = CompileFile(core, vsFile, "VS", "vs_5_0", shader.vsConstantBuffer, maxDrawCalls);
 		shader.ps = CompileFile(core, psFile, "PS", "ps_5_0", shader.psConstantBuffer, maxDrawCalls);

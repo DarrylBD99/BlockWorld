@@ -50,9 +50,10 @@ public:
 	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 
 	Mesh* Get(const std::string& name) {
-		if (meshes.contains(name))
-			return &meshes.at(name);
-		return nullptr;
+		auto it = meshes.find(name);
+		if (it == meshes.end()) return nullptr;
+
+		return &it->second;
 	}
 };
 
