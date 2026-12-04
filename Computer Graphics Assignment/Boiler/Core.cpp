@@ -471,6 +471,7 @@ void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOU
 }
 
 void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState) {
+	if (size == 0) return;
 	HRESULT hr;
 	
 	// Allocate GPU Memory

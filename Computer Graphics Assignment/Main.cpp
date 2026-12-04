@@ -116,14 +116,14 @@ void GenerateWorld(ChunkGenerator& chunkGenerator) {
 		playerChunkPos = new Vec3(currentPlayerChunkPos);
 
 		for (int i = 0; i < chunkRenderDistance; i++) {
-			for (int x = playerChunkPos->x - i; x <= playerChunkPos->x + i; x++) {
-				for (int y = playerChunkPos->y - i; y <= playerChunkPos->y + i; y++) {
-					for (int z = playerChunkPos->z - i; z <= playerChunkPos->z + i; z++) {
+			for (int x = (int)playerChunkPos->x - i; x <= (int)playerChunkPos->x + i; x++) {
+				for (int y = (int)playerChunkPos->y - i; y <= (int)playerChunkPos->y + i; y++) {
+					for (int z = (int)playerChunkPos->z - i; z <= (int)playerChunkPos->z + i; z++) {
 						if (!gameRunning) return; // Allows game closing when loop still running
 
-						const int dx = std::abs(x - playerChunkPos->x);
-						const int dy = std::abs(y - playerChunkPos->y);
-						const int dz = std::abs(z - playerChunkPos->z);
+						const int dx = std::abs(x - (int)playerChunkPos->x);
+						const int dy = std::abs(y - (int)playerChunkPos->y);
+						const int dz = std::abs(z - (int)playerChunkPos->z);
 
 						if (std::max({ dx, dy, dz }) != i) continue;
 						

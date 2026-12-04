@@ -201,9 +201,9 @@ struct ChunkCoord {
 	bool operator==(const ChunkCoord&) const = default;
 
 	void GetFromVec3(const Vec3& vec) {
-		x = vec.x;
-		y = vec.y;
-		z = vec.z;
+		x = (int)vec.x;
+		y = (int)vec.y;
+		z = (int)vec.z;
 	}
 };
 
