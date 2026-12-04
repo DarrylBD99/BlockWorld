@@ -132,5 +132,11 @@
     <Image Include="BlockTextures\Dirt.png">
       <Filter>Resource Files\BlockTextures</Filter>
     </Image>
+    <Image Include="BlockTextures\GrassSide.png">
+      <Filter>Resource Files\BlockTextures</Filter>
+    </Image>
+    <Image Include="BlockTextures\GrassTop.png">
+      <Filter>Resource Files\BlockTextures</Filter>
+    </Image>
   </ItemGroup>
 </Project>

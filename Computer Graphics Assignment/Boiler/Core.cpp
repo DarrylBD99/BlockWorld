@@ -503,7 +503,6 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 		MessageBoxA(nullptr, "Failed to map upload buffer", "UploadResource", 0);
 		return;
 	}
-
 	
 	memcpy(mappedData, data, size);
 	uploadBuffer->Unmap(0, nullptr);

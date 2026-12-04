@@ -17,6 +17,7 @@ enum BlockType : uint8_t {
 	Air = 0,
 	Temp = 1,
 	Dirt = 2,
+	Grass = 3,
 };
 
 class Chunk {
@@ -44,8 +45,8 @@ public:
 	static inline const std::vector<std::string> TextureList = {
 		"BlockTextures/Temp.png",
 		"BlockTextures/Dirt.png",
-		//"BlockTextures/GrassSide.png",
-		//"BlockTextures/GrassTop.png"
+		"BlockTextures/GrassSide.png",
+		"BlockTextures/GrassTop.png"
 	};
 
 	struct CubeFace {
@@ -78,6 +79,7 @@ private:
 		{ BlockType::Air , { false } },
 		{ BlockType::Temp , { true, { 0, 0, 0, 0, 0, 0 } } },
 		{ BlockType::Dirt , { true, { 1, 1, 1, 1, 1, 1 } } },
+		{ BlockType::Grass , { true, { 2, 2, 2, 2, 3, 1 } } },
 	};
 
 public:
@@ -94,7 +96,7 @@ public:
 
 				for (int y = 0; y < top; y++) {
 					// Make Block Type Grass if block is at surface
-					BlockType blockType = (y == top - 1) ? BlockType::Temp : BlockType::Dirt;
+					BlockType blockType = (y == top - 1) ? BlockType::Grass : BlockType::Dirt;
 					SetBlock(x, y, z, blockType);
 				}
 			}
