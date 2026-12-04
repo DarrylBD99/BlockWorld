@@ -490,8 +490,9 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 	hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
 
 	if (FAILED(hr)) {
+		hr = device->GetDeviceRemovedReason();
 		MessageBoxA(nullptr, "Failed to create the upload buffer", "UploadResource", 0);
-		exit(0);
+		return;
 	}
 
 	// Get Vertex Data in GPU Memory
