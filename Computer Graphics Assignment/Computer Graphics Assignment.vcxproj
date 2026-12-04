@@ -27,6 +27,7 @@
     <ClCompile Include="Main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Block.hpp" />
     <ClInclude Include="Boiler\ConstantBuffer.hpp" />
     <ClInclude Include="Boiler\Core.hpp" />
     <ClInclude Include="Boiler\db_perlin.hpp" />
@@ -40,6 +41,7 @@
     <ClInclude Include="Boiler\stb_image.h" />
     <ClInclude Include="Boiler\Window.hpp" />
     <ClInclude Include="Chunk.hpp" />
+    <ClInclude Include="Player.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Models\acacia_003.gem" />
