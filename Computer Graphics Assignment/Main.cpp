@@ -109,6 +109,9 @@ void LoadChunks(ChunkGenerator& chunkGenerator) {
 	while (gameRunning) {
 		std::unique_lock<std::mutex> lock(chunkMutex);
 		chunkCV.wait(lock, [&chunkGenerator] { return !chunkGenerator.chunkQueue.empty(); });
+
+		if (!gameRunning) return; // Allows game closing when loop still running
+
 		Chunk* chunk = chunkGenerator.chunkQueue.front();
 		chunkGenerator.chunkQueue.pop_front();
 		chunkGenerator.queuedChunks.erase(chunk);
