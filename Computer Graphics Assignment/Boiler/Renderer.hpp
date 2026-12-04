@@ -19,6 +19,10 @@ private:
 	ShaderManager shaders;
 	TextureManager textures;
 
+	inline static const Vec3 lightDirection = Vec3(0.65f, -0.75f, 0.45f).Normalize();
+	static constexpr float ambientLight = 0.35f;
+	inline static const Color lightColour = Color(0.70f, 0.68f, 0.62f);
+
 public:
 	TextureManager& GetTextures() { return textures; }
 	ShaderManager& GetShaders() { return shaders; }
@@ -41,9 +45,16 @@ public:
 		psos.Bind(core, "Static");
 
 		for (unsigned int i = 0; i < objects.size(); i++) {
+			// Camera View
 			Matrix world = objects[i].World();
-			shaders.Update("Static", "World", &world);
-			shaders.Update("Static", "ViewProjection", &viewProjection);
+			Update("World", &world);
+			Update("ViewProjection", &viewProjection);
+
+			// Lighting
+			Update("lightDirection", &lightDirection);
+			Update("ambientLight", &ambientLight);
+			Update("lightColour", &lightColour);
+
 			shaders.Apply(core, "Static");
 
 			for (std::string textureFilename : objects[i].textureFilenames) {
