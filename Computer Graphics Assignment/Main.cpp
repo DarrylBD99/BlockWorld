@@ -11,6 +11,7 @@
 #include <functional>
 #include <queue>
 #include <atomic>
+#include <unordered_map>
 
 // Forces Application to use NVidia GPU
 extern "C" {
@@ -86,7 +87,7 @@ float dt;
 
 int width, height;
 
-Vec3 playerPosition(0, 0, -5);
+Vec3 playerPosition(0, Chunk::SURFACE_START, -5);
 Vec3 lookingDirection;
 
 Window win;
@@ -100,7 +101,8 @@ int chunkRenderDistance = 12;
 std::atomic<bool> gameRunning{ true };
 
 void GenerateWorld(ChunkGenerator& chunkGenerator) {
-	Vec3* playerChunkPos = nullptr;
+	Vec3 playerChunkPos;
+	bool hasPlayerChunk = false;
 
 	while (gameRunning) {
 		Vec3 currentPlayerChunkPos;
@@ -108,43 +110,36 @@ void GenerateWorld(ChunkGenerator& chunkGenerator) {
 		currentPlayerChunkPos.y = std::floor(playerPosition.y / Chunk::CHUNK_SIZE);
 		currentPlayerChunkPos.z = std::floor(playerPosition.z / Chunk::CHUNK_SIZE);
 
-		if (playerChunkPos != nullptr && *playerChunkPos == currentPlayerChunkPos) {
+		if (hasPlayerChunk && playerChunkPos == currentPlayerChunkPos) {
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 			continue;
 		}
-
-		playerChunkPos = new Vec3(currentPlayerChunkPos);
+		hasPlayerChunk = true;
+		playerChunkPos = currentPlayerChunkPos;
 
 		for (int i = 0; i < chunkRenderDistance; i++) {
-			for (int x = (int)playerChunkPos->x - i; x <= (int)playerChunkPos->x + i; x++) {
-				for (int y = (int)playerChunkPos->y - i; y <= (int)playerChunkPos->y + i; y++) {
-					for (int z = (int)playerChunkPos->z - i; z <= (int)playerChunkPos->z + i; z++) {
-						if (!gameRunning) return; // Allows game closing when loop still running
+			for (int x = (int)playerChunkPos.x - i; x <= (int)playerChunkPos.x + i; x++) {
+				for (int z = (int)playerChunkPos.z - i; z <= (int)playerChunkPos.z + i; z++) {
+					if (!gameRunning) return; // Allows game closing when loop still running
 
-						const int dx = std::abs(x - (int)playerChunkPos->x);
-						const int dy = std::abs(y - (int)playerChunkPos->y);
-						const int dz = std::abs(z - (int)playerChunkPos->z);
+					const int dx = std::abs(x - (int)playerChunkPos.x);
+					const int dz = std::abs(z - (int)playerChunkPos.z);
 
-						if (std::max({ dx, dy, dz }) != i) continue;
+					if (std::max({ dx, dz }) != i) continue;
 						
-						chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
+					chunkGenerator.GenerateChunk(x, z);
 						
-						if (*playerChunkPos != currentPlayerChunkPos) break;
-					}
-
-					if (*playerChunkPos != currentPlayerChunkPos) break;
+					if (playerChunkPos != currentPlayerChunkPos) break;
 				}
 
-				if (*playerChunkPos != currentPlayerChunkPos) break;
+				if (playerChunkPos != currentPlayerChunkPos) break;
 			}
 
-			if (*playerChunkPos != currentPlayerChunkPos) break;
+			if (playerChunkPos != currentPlayerChunkPos) break;
 		}
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
 	}
-
-	delete playerChunkPos;
 }
 
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
@@ -195,7 +190,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	std::thread worldGenThread(GenerateWorld, std::ref(chunkGenerator));
 
-	std::vector<GameObject> chunkGameObjects;
+	std::unordered_map<std::string, GameObject> chunkGameObjects;
 
 	gameRunning = true;
 	while (true) {
@@ -252,12 +247,19 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 			if (chunk == nullptr) continue;
 			chunk->UpdateMeshData();
-			chunkGameObjects.push_back(chunk->GetGameObject(&core, &meshManager));
+			chunkGameObjects.try_emplace(chunk->GetMeshData().name, chunk->GetGameObject(&core, &meshManager));
+		}
+
+		std::vector<GameObject> chunkGameObjectVector;
+		chunkGameObjectVector.reserve(chunkGameObjects.size());
+
+		for (auto kv : chunkGameObjects) {
+			chunkGameObjectVector.push_back(kv.second);
 		}
 
 		// Render Objects
 		renderer.Draw(&core, objects, viewProjection);
-		renderer.Draw(&core, chunkGameObjects, viewProjection);
+		renderer.Draw(&core, chunkGameObjectVector, viewProjection);
 
 		core.FinishFrame();
 	}

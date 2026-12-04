@@ -32,12 +32,14 @@ public:
 	static constexpr float NOISE_FREQUENCY = 0.01f;
 
 	static constexpr unsigned int CHUNK_SIZE = 32;
-	static constexpr unsigned int DATA_SIZE = CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE;
-	static constexpr unsigned int WORLD_HEIGHT = 60;
+	static constexpr unsigned int CHUNK_HEIGHT = 256;
+	static constexpr unsigned int DATA_SIZE = CHUNK_SIZE * CHUNK_SIZE * CHUNK_HEIGHT;
+	static constexpr unsigned int SURFACE_START = 200;
+	static constexpr unsigned int SURFACE_HEIGHT = CHUNK_HEIGHT - SURFACE_START;
 
 	static int GetSurfaceHeight(float worldX, float worldZ) {
 		float noise = db::perlin(worldX * NOISE_FREQUENCY, worldZ * NOISE_FREQUENCY);
-		return (int)std::ceil(noise * WORLD_HEIGHT * 0.6f);
+		return SURFACE_START + (int)std::ceil(noise * SURFACE_HEIGHT * 0.6f);
 	}
 
 	static inline const std::vector<std::string> TextureList = {
@@ -61,15 +63,12 @@ public:
 		{ Vec3(0,-1, 0), Vec3(0, 0, 1) }   // bottom
 	};
 
-	std::vector<Chunk*> neighbors{ 6, nullptr };
+	std::vector<Chunk*> neighbors{ 4, nullptr };
 
 private:
 	ChunkMeshData meshData;
 
-	union {
-		BlockType d1[DATA_SIZE] = {};
-		BlockType d3[CHUNK_SIZE][CHUNK_SIZE][CHUNK_SIZE];
-	} chunkData;
+	BlockType chunkData[DATA_SIZE] = {};
 
 	struct BlockData {
 		bool isSolid = true;
@@ -83,28 +82,28 @@ private:
 	};
 
 public:
-	void InitChunk(Vec3 chunkPosition) {
+	void InitChunk(int chunkX, int chunkZ) {
 		meshData.name = "Chunk_" +
-			std::to_string((int)chunkPosition.x) + "_" +
-			std::to_string((int)chunkPosition.y) + "_" +
-			std::to_string((int)chunkPosition.z);
+			std::to_string((int)chunkX) + "_" +
+			std::to_string((int)chunkZ);
 
-		meshData.worldPosition = chunkPosition * CHUNK_SIZE;
-
-		const int baseY = (int)meshData.worldPosition.y;
+		meshData.worldPosition = Vec3{ (float)chunkX, 0, (float)chunkZ } * CHUNK_SIZE;
 
 		for (unsigned int z = 0; z < CHUNK_SIZE; z++) {
 			for (unsigned int x = 0; x < CHUNK_SIZE; x++) {
 				const int top = GetSurfaceHeight(meshData.worldPosition.x + x, meshData.worldPosition.z + z);
-				const int yMax = std::clamp(top - baseY, 0, (int)CHUNK_SIZE);
 
-				for (int y = 0; y < yMax; y++) {
+				for (int y = 0; y < top; y++) {
 					// Make Block Type Grass if block is at surface
-					BlockType blockType = (baseY + y == top - 1) ? BlockType::Temp : BlockType::Dirt;
+					BlockType blockType = (y == top - 1) ? BlockType::Temp : BlockType::Dirt;
 					SetBlock(x, y, z, blockType);
 				}
 			}
 		}
+	}
+
+	int GetIndex(const int x, const int y, const int z) const {
+		return y + CHUNK_HEIGHT * (x + CHUNK_SIZE * z);
 	}
 
 	void SetBlock(const int index, const BlockType blockID) {
@@ -114,12 +113,11 @@ public:
 			return;
 		}
 
-		chunkData.d1[index] = blockID;
+		chunkData[index] = blockID;
 	}
 
 	void SetBlock(const int x, const int y, const int z, const BlockType blockID) {
-		int index = x + CHUNK_SIZE * (y + CHUNK_SIZE * z);
-		SetBlock(index, blockID);
+		SetBlock(GetIndex(x, y, z), blockID);
 	}
 
 	bool IsBlockSolid(const BlockType& blockType) const {
@@ -129,23 +127,24 @@ public:
 	bool IsBlockSolid(const int index) const {
 		if (index < 0 || index >= DATA_SIZE) return false;
 
-		return IsBlockSolid(chunkData.d1[index]);
+		return IsBlockSolid(chunkData[index]);
 	}
 
 	bool IsBlockSolid(const int x, const int y, const int z, const Chunk* neighbor = nullptr) const {
-		if (x < 0 || y < 0 || z < 0 || x >= (int)CHUNK_SIZE || y >= (int)CHUNK_SIZE || z >= (int)CHUNK_SIZE) {
+		if (y < 0 || y >= (int)CHUNK_HEIGHT)
+			return false;
+		
+		if (x < 0 || z < 0 || x >= (int)CHUNK_SIZE || z >= (int)CHUNK_SIZE) {
 			if (neighbor == nullptr) return false;
 
 			if (x < 0) return neighbor->IsBlockSolid(CHUNK_SIZE - 1, y, z);
 			if (x >= (int)CHUNK_SIZE) return neighbor->IsBlockSolid(0, y, z);
-			if (y < 0) return neighbor->IsBlockSolid(x, CHUNK_SIZE - 1, z);
-			if (y >= (int)CHUNK_SIZE) return neighbor->IsBlockSolid(x, 0, z);
 			if (z < 0) return neighbor->IsBlockSolid(x, y, CHUNK_SIZE - 1);
 			if (z >= (int)CHUNK_SIZE) return neighbor->IsBlockSolid(x, y, 0);
 			return false;
 		}
 
-		return IsBlockSolid(chunkData.d3[z][y][x]);
+		return IsBlockSolid(GetIndex(x, y, z));
 	}
 
 	ChunkMeshData& UpdateMeshData() {
@@ -153,16 +152,16 @@ public:
 		meshData.indices.clear();
 
 		for (unsigned int i = 0; i < DATA_SIZE; i++) {
-			const BlockType type = chunkData.d1[i];
+			const BlockType type = chunkData[i];
 			if (type == BlockType::Air) continue;
 			const BlockData& block = blockData.at(type);
-			int x = i % CHUNK_SIZE;
-			int y = (i / CHUNK_SIZE) % CHUNK_SIZE;
-			int z = i / (CHUNK_SIZE * CHUNK_SIZE);
+			int y = i % CHUNK_HEIGHT;
+			int x = (i / CHUNK_HEIGHT) % CHUNK_SIZE;
+			int z = i / (CHUNK_HEIGHT * CHUNK_SIZE);
 
 			Vec3 offset{ float(x), float(y), float(z) };
 			for (unsigned int f = 0; f < 6; f++) { // loop through each face
-				const Chunk* neighbor = neighbors[f];
+				const Chunk* neighbor = (f < 4) ? neighbors[f] : nullptr;
 				CubeFace face = cubeFaces[f];
 
 				int faceX = x + (int)face.normal.x;
@@ -196,21 +195,15 @@ public:
 };
 
 struct ChunkCoord {
-	int x = 0, y = 0, z = 0;
+	int x = 0, z = 0;
 
 	bool operator==(const ChunkCoord&) const = default;
-
-	void GetFromVec3(const Vec3& vec) {
-		x = (int)vec.x;
-		y = (int)vec.y;
-		z = (int)vec.z;
-	}
 };
 
 template <>
 struct std::hash<ChunkCoord> {
 	size_t operator()(const ChunkCoord& coord) const {
-		return ((size_t)(unsigned)coord.x) ^ ((size_t)(unsigned)coord.y << 12) ^ ((size_t)(unsigned)coord.z << 24);
+		return ((size_t)(unsigned)coord.x) ^ ((size_t)(unsigned)coord.z << 12);
 	}
 };
 
@@ -230,29 +223,27 @@ public:
 	}
 
 	void AddChunkToQueue(Chunk* chunk) {
+		std::lock_guard lock(chunksMutex);
+
 		if (queuedChunks.contains(chunk)) return;
 
-		{
-			std::lock_guard lock(chunksMutex);
-			chunkQueue.push_back(chunk);
-			queuedChunks.emplace(chunk);
-		}
+		chunkQueue.push_back(chunk);
+		queuedChunks.emplace(chunk);
 	}
 
 	// Returns nullptr if this chunk was already generated (so it is only ever queued once)
-	Chunk* GenerateChunk(Vec3 chunkPosition) {
-		ChunkCoord chunkCoord;
-		chunkCoord.GetFromVec3(chunkPosition);
+	Chunk* GenerateChunk(int chunkX, int chunkZ) {
+		ChunkCoord chunkCoord = { chunkX, chunkZ };
 
 		auto [iteration, inserted] = chunks.try_emplace(chunkCoord);
 		if (!inserted) return nullptr;
 
 		Chunk& chunk = iteration->second;
-		chunk.InitChunk(chunkPosition);
+		chunk.InitChunk(chunkX, chunkZ);
 
-		for (unsigned int i = 0; i < 6; i++) {
+		for (unsigned int i = 0; i < 4; i++) {
 			Vec3 neighborOffset = Chunk::cubeFaces[i].normal;
-			ChunkCoord neighborChunkCoord = { chunkCoord.x + (int)neighborOffset.x, chunkCoord.y + (int)neighborOffset.y, chunkCoord.z + (int)neighborOffset.z };
+			ChunkCoord neighborChunkCoord = { chunkCoord.x + (int)neighborOffset.x, chunkCoord.z + (int)neighborOffset.z };
 			
 			auto it = chunks.find(neighborChunkCoord);
 			if (it == chunks.end()) continue;
@@ -264,7 +255,6 @@ public:
 			neighbor->neighbors[i + inverseOffset] = &chunk;
 			
 			AddChunkToQueue(neighbor);
-			
 		}
 
 		AddChunkToQueue(&chunk);
