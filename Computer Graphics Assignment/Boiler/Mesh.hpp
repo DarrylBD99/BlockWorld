@@ -12,7 +12,7 @@ struct Vertex {
 	Vec4 tangent;
 	float u, v;
 
-	unsigned int textureIndex;
+	unsigned int textureIndex = 0;
 };
 
 class Mesh {

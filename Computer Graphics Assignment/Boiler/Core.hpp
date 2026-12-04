@@ -12,7 +12,7 @@
 class GPUFence {
 private:
 	ID3D12Fence* fence = nullptr;
-	HANDLE eventHandle;
+	HANDLE eventHandle = INVALID_HANDLE_VALUE;
 	UINT64 value = 0;
 public:
 	void Create(ID3D12Device5* device);
@@ -87,6 +87,10 @@ private:
 	// Descriptor Heap
 	DescriptorHeap srvHeap;
 
+	// Upload Allocator
+	ID3D12CommandAllocator* uploadAllocator;
+	ID3D12GraphicsCommandList4* uploadList;
+
 	void RetrieveBestAdapter(IDXGIFactory6* factory);
 	void CreateCommandQueue();
 
@@ -103,6 +107,7 @@ private:
 	void CreateScissorRect();
 
 	void CreateRootSignature();
+	void CreateUploadAllocator();
 
 public:
 	void Release();

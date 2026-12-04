@@ -261,6 +261,12 @@ void Core::CreateRootSignature() {
 	serialized->Release();
 }
 
+void Core::CreateUploadAllocator() {
+	device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&uploadAllocator));
+	device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, uploadAllocator, nullptr, IID_PPV_ARGS(&uploadList));
+	uploadList->Close();
+}
+
 void Core::Init(HWND hwnd, const int width_, const int height_) {
 	width = width_;
 	height = height_;
@@ -296,6 +302,7 @@ void Core::Init(HWND hwnd, const int width_, const int height_) {
 	CreateScissorRect();
 
 	CreateRootSignature();
+	CreateUploadAllocator();
 
 	srvHeap.Init(device, 16384);
 }
@@ -420,6 +427,10 @@ void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOU
 		exit(0);
 	}
 
+	// Copy to Upload Allocator
+	uploadAllocator->Reset();
+	uploadList->Reset(uploadAllocator, nullptr);
+
 	for (unsigned int i = 0; i < textureCount; i++) {
 		const unsigned char* src = images[i];
 		unsigned char* dst = (unsigned char*)mappedData + footprints[i].Offset;
@@ -433,8 +444,6 @@ void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOU
 
 	uploadBuffer->Unmap(0, nullptr);
 
-	ResetCommandList();
-
 	for (unsigned int i = 0; i < textureCount; i++) {
 
 		D3D12_TEXTURE_COPY_LOCATION src = {};
@@ -447,14 +456,17 @@ void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOU
 		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 		dst.SubresourceIndex = i;
 
-		GetCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+		uploadList->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 	}
 
-	Barrier::Add(textureArrayRes, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, GetCommandList());
+	// Copy from Upload Allocator to GPU
+	Barrier::Add(textureArrayRes, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, uploadList);
+	
+	uploadList->Close();
+	ID3D12CommandList* lists[] = { uploadList };
+	graphicsQueue->ExecuteCommandLists(1, lists);
 
-	RunCommandList();
 	FlushGraphicsQueue();
-
 	uploadBuffer->Release();
 }
 
@@ -493,17 +505,20 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 
 	
 	memcpy(mappedData, data, size);
-	
 	uploadBuffer->Unmap(0, nullptr);
 
-	// Copy to Upload Heap
-	ResetCommandList();
-	GetCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
-	
-	// Copy from Upload Heap to GPU
-	Barrier::Add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, GetCommandList());
+	// Copy to Upload Allocator
+	uploadAllocator->Reset();
+	uploadList->Reset(uploadAllocator, nullptr);
+	uploadList->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
 
-	RunCommandList();
+	// Copy from Upload Allocator to GPU
+	Barrier::Add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, uploadList);
+
+	uploadList->Close();
+	ID3D12CommandList* lists[] = { uploadList };
+	graphicsQueue->ExecuteCommandLists(1, lists);
+
 	FlushGraphicsQueue();
 	uploadBuffer->Release();
 }

@@ -19,7 +19,13 @@ enum BlockType : uint8_t {
 
 class Chunk {
 public:
-	Vec3 worldPosition;
+	struct ChunkMeshData {
+		std::string name = "CHUNK";
+		Vec3 worldPosition;
+		std::vector<Vertex> vertices;
+		std::vector<unsigned int> indices;
+	};
+
 	static constexpr float NOISE_FREQUENCY = 0.01f;
 
 	static constexpr unsigned int CHUNK_SIZE = 32;
@@ -34,7 +40,7 @@ public:
 	};
 
 private:
-	std::string meshName = "CHUNK";
+	ChunkMeshData meshData;
 
 	union {
 		BlockType d1[DATA_SIZE] = {};
@@ -68,20 +74,20 @@ private:
 
 public:
 	void InitChunk(Vec3 chunkPosition) {
-		meshName = "Chunk_" +
+		meshData.name = "Chunk_" +
 			std::to_string((int)chunkPosition.x) + "_" +
 			std::to_string((int)chunkPosition.y) + "_" +
 			std::to_string((int)chunkPosition.z);
 
-		worldPosition = chunkPosition * CHUNK_SIZE ;
+		meshData.worldPosition = chunkPosition * CHUNK_SIZE ;
 
 		unsigned int x = 0;
 		unsigned int z = 0;
 
 		for (unsigned int i = 0; i < CHUNK_SIZE * CHUNK_SIZE; i++) {
-			float noiseBase = db::perlin((x + worldPosition.x) * NOISE_FREQUENCY, (z + worldPosition.z) * NOISE_FREQUENCY);
+			float noiseBase = db::perlin((x + meshData.worldPosition.x) * NOISE_FREQUENCY, (z + meshData.worldPosition.z) * NOISE_FREQUENCY);
 			float terrainElevation = noiseBase * WORLD_HEIGHT * 0.6f;
-			float localHeight = terrainElevation - worldPosition.y;
+			float localHeight = terrainElevation - meshData.worldPosition.y;
 			bool hasDirtOnTop = (localHeight < CHUNK_SIZE);
 
 			unsigned int yMax = std::ceil(std::clamp(localHeight, 0.0f, (float)CHUNK_SIZE));
@@ -100,7 +106,7 @@ public:
 	}
 
 	void SetBlock(const int index, const BlockType blockID) {
-		if (index < 0 || index > DATA_SIZE) {
+		if (index < 0 || index >= DATA_SIZE) {
 			std::string message = "Chunk Data Index " + std::to_string(index) + " out of bounds";
 			MessageBoxA(nullptr, message.c_str(), "Set Block in Chunk Error", 0);
 			return;
@@ -119,7 +125,7 @@ public:
 	}
 
 	bool IsBlockSolid(const int index) const {
-		if (index < 0 || index > DATA_SIZE) return false;
+		if (index < 0 || index >= DATA_SIZE) return false;
 
 		return IsBlockSolid(chunkData.d1[index]);
 	}
@@ -131,9 +137,9 @@ public:
 		return IsBlockSolid(chunkData.d3[z][y][x]);
 	}
 
-	Mesh* GenerateMesh(Core* core, MeshManager* meshManager) {
-		std::vector<Vertex> vertices;
-		std::vector<unsigned int> indices;
+	ChunkMeshData& UpdateMeshData() {
+		meshData.vertices.clear();
+		meshData.indices.clear();
 
 		for (unsigned int i = 0; i < DATA_SIZE; i++) {
 			const BlockData& block = blockData.at(chunkData.d1[i]);
@@ -153,25 +159,28 @@ public:
 
 				// Render Faces if next to Air
 				if (!IsBlockSolid(faceX, faceY, faceZ))
-					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset, block.textureIndex[f]);
+					Mesh::CreateCubePlane(meshData.vertices, meshData.indices, face.normal, face.up, offset, block.textureIndex[f]);
 			}
 		}
 
-		return meshManager->Add(core, meshName, vertices, indices);
+		return meshData;
 	}
 
-	Mesh* GetMesh(Core* core, MeshManager* meshManager) {
-		Mesh* mesh = meshManager->Get(meshName);
+	ChunkMeshData& GetMeshData() {
+		if (meshData.vertices.empty() || meshData.indices.empty())
+			return UpdateMeshData();
 
-		if (mesh == nullptr)
-			mesh = GenerateMesh(core, meshManager);
-
-		return mesh;
+		return meshData;
 	}
 
-	GameObject CreateGameObject(Core* core, MeshManager* meshManager) {
-		Mesh* mesh = GetMesh(core, meshManager);
-		return { mesh, worldPosition, 1.0f, TextureList };
+	GameObject GetGameObject(Core* core, MeshManager* meshManager) {
+		Mesh* mesh = meshManager->Get(meshData.name);
+
+		if (mesh == nullptr) {
+			mesh = meshManager->Add(core, meshData.name, meshData.vertices, meshData.indices);
+		}
+
+		return { mesh, meshData.worldPosition, 1.0f, TextureList };
 	}
 };
 
@@ -206,7 +215,7 @@ public:
 		renderer->LoadTextures(core, Chunk::TextureList);
 	}
 
-	Chunk GenerateChunk(Vec3 chunkPosition) {
+	Chunk& GenerateChunk(Vec3 chunkPosition) {
 		ChunkCoord chunkCoord;
 		chunkCoord.GetFromVec3(chunkPosition);
 
@@ -215,6 +224,7 @@ public:
 		// Generate Chunk
 		Chunk& chunk = chunks[chunkCoord];
 		chunk.InitChunk(chunkPosition);
+		chunk.UpdateMeshData();
 
 		return chunk;
 	}

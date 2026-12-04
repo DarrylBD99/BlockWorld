@@ -127,7 +127,7 @@ void Mesh::Init(Core* core, const void* vertices, const int vertexSizeInBytes, c
 void Mesh::Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
 	if (vertices.size() == 0 || indices.size() == 0) return;
 	
-	Init(core, &vertices[0], unsigned int(vertices.size()), sizeof(Vertex), &indices[0], unsigned int(indices.size()));
+	Init(core, &vertices[0], sizeof(Vertex), unsigned int(vertices.size()), &indices[0], unsigned int(indices.size()));
 }
 
 void Mesh::Draw(Core* core) const {

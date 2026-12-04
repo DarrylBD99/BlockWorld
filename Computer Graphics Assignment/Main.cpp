@@ -6,6 +6,11 @@
 
 #include "Chunk.hpp"
 
+#include <thread>
+#include <mutex>
+#include <functional>
+#include <queue>
+
 // Forces Application to use NVidia GPU
 extern "C" {
 	_declspec (dllexport) DWORD NvOptimusEnablement = 0x00000001;
@@ -91,8 +96,51 @@ GEMLoader::GEMModelLoader modelLoader;
 
 bool gameRunning = true;
 
-int chunkRenderDistance = 2;
-std::vector<GameObject> chunks = {};
+int chunkRenderDistance = 12;
+std::queue<Chunk*> chunkQueue;
+std::mutex chunksMutex;
+
+void GenerateWorld(ChunkGenerator& chunkGenerator) {
+	Vec3* playerChunkPos = nullptr;
+
+	while (gameRunning) {
+		Vec3 currentPlayerChunkPos;
+		currentPlayerChunkPos.x = std::floor(playerPosition.x / Chunk::CHUNK_SIZE);
+		currentPlayerChunkPos.y = std::floor(playerPosition.y / Chunk::CHUNK_SIZE);
+		currentPlayerChunkPos.z = std::floor(playerPosition.z / Chunk::CHUNK_SIZE);
+
+		if (playerChunkPos != nullptr && *playerChunkPos == currentPlayerChunkPos) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			continue;
+		}
+
+		playerChunkPos = new Vec3(currentPlayerChunkPos);
+
+		for (int i = 0; i < chunkRenderDistance; i++) {
+			for (int x = playerChunkPos->x - i; x <= playerChunkPos->x + i; x++) {
+				for (int y = playerChunkPos->y - i; y <= playerChunkPos->y + i; y++) {
+					for (int z = playerChunkPos->z - i; z <= playerChunkPos->z + i; z++) {
+						const int dx = std::abs(x - playerChunkPos->x);
+						const int dy = std::abs(y - playerChunkPos->y);
+						const int dz = std::abs(z - playerChunkPos->z);
+
+						if (std::max({ dx, dy, dz }) != i) continue;
+						Chunk& chunk = chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
+						
+						{
+							std::lock_guard<std::mutex> lock(chunksMutex);
+							chunkQueue.push(&chunk);
+						}
+					}
+				}
+			}
+		}
+
+		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+	}
+
+	delete playerChunkPos;
+}
 
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
 	win.Init("My Window", 1024, 1024, 0, 0);
@@ -104,21 +152,48 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	renderer.Init(&core);
 
-	std::vector<GameObject> objects = {};
+	// Trex
+	std::vector<GEMLoader::GEMMesh> trexMeshes;
+	modelLoader.load("Models/TRex.gem", trexMeshes);
+	std::vector<Vertex> trexVertices;
+	std::vector<unsigned int> trexIndices;
+	std::vector <std::string> trexTextures;
+	GetMeshData(trexMeshes, trexVertices, trexIndices, trexTextures);
+	Mesh* trex = meshManager.Add(&core, "TREX", trexVertices, trexIndices);
+	renderer.LoadTextures(&core, trexTextures);
+
+	// Acacia
+	std::vector<GEMLoader::GEMMesh> acaciaMeshes;
+	modelLoader.load("Models/acacia_003.gem", acaciaMeshes);
+	std::vector<Vertex> acaciaVertices;
+	std::vector<unsigned int> acaciaIndices;
+	std::vector <std::string> acaciaTextures;
+	GetMeshData(acaciaMeshes, acaciaVertices, acaciaIndices, acaciaTextures);
+	Mesh* acacia = meshManager.Add(&core, "ACACIA", acaciaVertices, acaciaIndices);
+	renderer.LoadTextures(&core, acaciaTextures);
+
+	std::vector<GameObject> objects = {
+		{ trex, Vec3(0, 4, 0), 0.01f, trexTextures },
+		{ acacia, Vec3(-5, 0, 0), 0.02f, acaciaTextures },
+	};
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
 	Vec3 forward(0, 0, 1);
 	float yaw = 0, pitch = 0;
 
 	Timer timer;
-	Vec3 playerChunkPos;
 
 	win.LockMouse(true);
 
 	ChunkGenerator chunkGenerator;
 	chunkGenerator.Init(&core, &renderer);
 
-	while (gameRunning) {
+	std::thread worldGenThread(GenerateWorld, std::ref(chunkGenerator));
+
+	std::vector<GameObject> chunkGameObjects;
+
+	gameRunning = true;
+	while (true) {
 		win.ProcessMessages();
 
 		dt = timer.dt();
@@ -156,40 +231,30 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
 		//}
 
-		// Generate Chunks
-
-		Vec3 currentPlayerChunkPos;
-		currentPlayerChunkPos.x = std::floor(playerPosition.x / Chunk::CHUNK_SIZE);
-		currentPlayerChunkPos.y = std::floor(playerPosition.y / Chunk::CHUNK_SIZE);
-		currentPlayerChunkPos.z = std::floor(playerPosition.z / Chunk::CHUNK_SIZE);
-
-		if (playerChunkPos != currentPlayerChunkPos) {
-			playerChunkPos = currentPlayerChunkPos;
-			chunks.clear();
-		}
-
-		if (chunks.empty()) {
-			for (int i = 0; i < chunkRenderDistance; i++) {
-				for (int x = playerChunkPos.x - i; x <= playerChunkPos.x + i; x++) {
-					for (int y = playerChunkPos.y - i; y <= playerChunkPos.y + i; y++) {
-						for (int z = playerChunkPos.z - i; z <= playerChunkPos.z + i; z++) {
-							Chunk chunk = chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
-							chunks.push_back(chunk.CreateGameObject(&core, &meshManager));
-						}
-					}
-				}
+		// Upload up to 4 chunks per frame
+		for (int i = 0; i < 4; i++) {
+			Chunk* chunk = nullptr;
+			{
+				std::lock_guard lock(chunksMutex);
+				if (chunkQueue.empty()) break;
+				chunk = chunkQueue.front();
+				chunkQueue.pop();
 			}
+			chunkGameObjects.push_back(chunk->GetGameObject(&core, &meshManager));
 		}
 
 		core.BeginFrame();
 		if (win.IsKeyPressed(VK_ESCAPE)) {
-			gameRunning = false;
 			break;
 		}
 		renderer.Draw(&core, objects, viewProjection);
-		renderer.Draw(&core, chunks, viewProjection);
+		renderer.Draw(&core, chunkGameObjects, viewProjection);
 		core.FinishFrame();
 	}
+
+	gameRunning = false;
+
+	worldGenThread.join();
 	core.FlushGraphicsQueue();
 	core.Release();
 }
