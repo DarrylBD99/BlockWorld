@@ -1,7 +1,8 @@
 #pragma once
 
-#include "Math.h"
+#include "Boiler/Math.h"
 #include "Boiler/Mesh.hpp"
+#include "Block.hpp"
 
 #define DB_PERLIN_IMPL
 #include "Boiler/db_perlin.hpp"
@@ -12,13 +13,6 @@
 #include <string>
 #include <deque>
 #include <unordered_set>
-
-enum BlockType : uint8_t {
-	Air = 0,
-	Temp = 1,
-	Dirt = 2,
-	Grass = 3,
-};
 
 class Chunk {
 public:
@@ -42,45 +36,11 @@ public:
 		return SURFACE_START + (int)std::ceil(noise * SURFACE_HEIGHT * 0.6f);
 	}
 
-	static inline const std::vector<std::string> TextureList = {
-		"BlockTextures/Temp.png",
-		"BlockTextures/Dirt.png",
-		"BlockTextures/GrassSide.png",
-		"BlockTextures/GrassTop.png"
-	};
-
-	struct CubeFace {
-		Vec3 normal;
-		Vec3 up;
-	};
-
-	inline static const CubeFace cubeFaces[6] = {
-		{ Vec3(0, 0, 1), Vec3(0, 1, 0) },   // north
-		{ Vec3(0, 0,-1), Vec3(0, 1, 0) },   // south
-		{ Vec3(1, 0, 0), Vec3(0, 1, 0) },   // east
-		{ Vec3(-1, 0, 0), Vec3(0, 1, 0) },   // west
-		{ Vec3(0, 1, 0), Vec3(0, 0, 1) },   // top
-		{ Vec3(0,-1, 0), Vec3(0, 0, 1) }   // bottom
-	};
-
 	std::vector<Chunk*> neighbors{ 4, nullptr };
 
 private:
 	ChunkMeshData meshData;
-
-	BlockType chunkData[DATA_SIZE] = {};
-
-	struct BlockData {
-		bool isSolid = true;
-		std::vector<unsigned int> textureIndex;
-	};
-
-	static inline const std::unordered_map<BlockType, BlockData> blockData = {
-		{ BlockType::Air , { false } },
-		{ BlockType::Temp , { true, { 0, 0, 0, 0, 0, 0 } } },
-		{ BlockType::Dirt , { true, { 1, 1, 1, 1, 1, 1 } } },
-		{ BlockType::Grass , { true, { 2, 2, 2, 2, 3, 1 } } },
-	};
+	Block chunkData[DATA_SIZE] = {};
 
 public:
 	void InitChunk(int chunkX, int chunkZ) {
@@ -114,21 +74,17 @@ public:
 			return;
 		}
 
-		chunkData[index] = blockID;
+		chunkData[index].Init(blockID);
 	}
 
 	void SetBlock(const int x, const int y, const int z, const BlockType blockID) {
 		SetBlock(GetIndex(x, y, z), blockID);
 	}
 
-	bool IsBlockSolid(const BlockType& blockType) const {
-		return blockData.at(blockType).isSolid;
-	}
-
 	bool IsBlockSolid(const int index) const {
 		if (index < 0 || index >= DATA_SIZE) return false;
 
-		return IsBlockSolid(chunkData[index]);
+		return chunkData[index].IsSolid();
 	}
 
 	bool IsBlockSolid(const int x, const int y, const int z, const Chunk* neighbor = nullptr) const {
@@ -145,7 +101,7 @@ public:
 			return false;
 		}
 
-		return IsBlockSolid(GetIndex(x, y, z));
+		return chunkData[GetIndex(x, y, z)].IsSolid();
 	}
 
 	ChunkMeshData& UpdateMeshData() {
@@ -153,9 +109,8 @@ public:
 		meshData.indices.clear();
 
 		for (unsigned int i = 0; i < DATA_SIZE; i++) {
-			const BlockType type = chunkData[i];
-			if (type == BlockType::Air) continue;
-			const BlockData& block = blockData.at(type);
+			const Block& block = chunkData[i];
+			if (block.GetType() == BlockType::Air) continue;
 			int y = i % CHUNK_HEIGHT;
 			int x = (i / CHUNK_HEIGHT) % CHUNK_SIZE;
 			int z = i / (CHUNK_HEIGHT * CHUNK_SIZE);
@@ -163,7 +118,7 @@ public:
 			Vec3 offset{ float(x), float(y), float(z) };
 			for (unsigned int f = 0; f < 6; f++) { // loop through each face
 				const Chunk* neighbor = (f < 4) ? neighbors[f] : nullptr;
-				CubeFace face = cubeFaces[f];
+				Face face = Block::cubeFaces[f];
 
 				int faceX = x + (int)face.normal.x;
 				int faceY = y + (int)face.normal.y;
@@ -171,7 +126,7 @@ public:
 
 				// Render Faces if next to Air
 				if (!IsBlockSolid(faceX, faceY, faceZ, neighbor))
-					Mesh::CreateCubePlane(meshData.vertices, meshData.indices, face.normal, face.up, offset, block.textureIndex[f]);
+					Mesh::CreateCubePlane(meshData.vertices, meshData.indices, face.normal, face.up, offset, block.GetTexture(f));
 			}
 		}
 
@@ -191,7 +146,7 @@ public:
 			mesh = meshManager->Add(core, meshData.name, meshData.vertices, meshData.indices);
 		}
 
-		return { mesh, meshData.worldPosition, 1.0f, TextureList };
+		return { mesh, meshData.worldPosition, 1.0f, Block::textureList };
 	}
 };
 
@@ -219,7 +174,7 @@ public:
 	std::unordered_set<Chunk*> queuedChunks;
 
 	void Init(Core* core, Renderer* renderer) {
-		renderer->LoadTextures(core, Chunk::TextureList);
+		renderer->LoadTextures(core, Block::textureList);
 	}
 
 	void AddChunkToQueue(Chunk* chunk) {
@@ -240,7 +195,7 @@ public:
 		chunk.InitChunk(chunkX, chunkZ);
 
 		for (unsigned int i = 0; i < 4; i++) {
-			Vec3 neighborOffset = Chunk::cubeFaces[i].normal;
+			Vec3 neighborOffset = Block::cubeFaces[i].normal;
 			ChunkCoord neighborChunkCoord = { chunkCoord.x + (int)neighborOffset.x, chunkCoord.z + (int)neighborOffset.z };
 			
 			auto it = chunks.find(neighborChunkCoord);

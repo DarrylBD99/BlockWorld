@@ -92,6 +92,12 @@
     <ClInclude Include="Boiler\db_perlin.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+    <ClInclude Include="Player.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Block.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Models\acacia_003.gem">
