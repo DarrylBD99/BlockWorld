@@ -96,7 +96,6 @@ MeshManager meshManager;
 GEMLoader::GEMModelLoader modelLoader;
 
 int chunkRenderDistance = 12;
-std::queue<Chunk*> chunkQueue;
 std::mutex chunksMutex;
 
 std::atomic<bool> gameRunning{ true };
@@ -128,15 +127,21 @@ void GenerateWorld(ChunkGenerator& chunkGenerator) {
 						const int dz = std::abs(z - playerChunkPos->z);
 
 						if (std::max({ dx, dy, dz }) != i) continue;
-						Chunk& chunk = chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
-						
 						{
 							std::lock_guard<std::mutex> lock(chunksMutex);
-							chunkQueue.push(&chunk);
+							chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
 						}
+
+						if (*playerChunkPos != currentPlayerChunkPos) break;
 					}
+
+					if (*playerChunkPos != currentPlayerChunkPos) break;
 				}
+
+				if (*playerChunkPos != currentPlayerChunkPos) break;
 			}
+
+			if (*playerChunkPos != currentPlayerChunkPos) break;
 		}
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -239,10 +244,14 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 			Chunk* chunk = nullptr;
 			{
 				std::lock_guard lock(chunksMutex);
-				if (chunkQueue.empty()) break;
-				chunk = chunkQueue.front();
-				chunkQueue.pop();
+				if (chunkGenerator.chunkQueue.empty()) break;
+				chunk = chunkGenerator.chunkQueue.front();
+				chunkGenerator.chunkQueue.pop_front();
+				chunkGenerator.queuedChunks.erase(chunk);
 			}
+
+			if (chunk == nullptr) continue;
+			chunk->UpdateMeshData();
 			chunkGameObjects.push_back(chunk->GetGameObject(&core, &meshManager));
 		}
 
@@ -256,6 +265,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	}
 
 	gameRunning = false;
+	win.LockMouse(false);
 
 	worldGenThread.join();
 	core.FlushGraphicsQueue();
