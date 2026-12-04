@@ -50,6 +50,7 @@ public:
 				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
 			}
 
+			if (obj.mesh == nullptr) continue;
 			obj.mesh->Draw(core);
 		}
 	}

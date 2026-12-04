@@ -7,11 +7,12 @@
 #include "Chunk.hpp"
 
 #include <thread>
-#include <mutex>
 #include <functional>
-#include <queue>
+#include <mutex>
+#include <condition_variable>
 #include <atomic>
-#include <unordered_map>
+#include <unordered_set>
+#include <string>
 
 // Forces Application to use NVidia GPU
 extern "C" {
@@ -97,8 +98,29 @@ MeshManager meshManager;
 GEMLoader::GEMModelLoader modelLoader;
 
 int chunkRenderDistance = 12;
+std::unordered_set<std::string> chunkGameObjectNames;
+std::vector<GameObject> chunkGameObjects;
+std::mutex chunkMutex;
+std::condition_variable chunkCV;
 
 std::atomic<bool> gameRunning{ true };
+
+void LoadChunks(ChunkGenerator& chunkGenerator) {
+	while (gameRunning) {
+		std::unique_lock<std::mutex> lock(chunkMutex);
+		chunkCV.wait(lock, [&chunkGenerator] { return !chunkGenerator.chunkQueue.empty(); });
+		Chunk* chunk = chunkGenerator.chunkQueue.front();
+		chunkGenerator.chunkQueue.pop_front();
+		chunkGenerator.queuedChunks.erase(chunk);
+
+		chunk->UpdateMeshData();
+		auto it = chunkGameObjectNames.find(chunk->GetMeshData().name);
+		if (it == chunkGameObjectNames.end()) {
+			chunkGameObjectNames.emplace(chunk->GetMeshData().name);
+			chunkGameObjects.push_back(chunk->GetGameObject(&core, &meshManager));
+		}
+	}
+}
 
 void GenerateWorld(ChunkGenerator& chunkGenerator) {
 	Vec3 playerChunkPos;
@@ -122,20 +144,13 @@ void GenerateWorld(ChunkGenerator& chunkGenerator) {
 				for (int z = (int)playerChunkPos.z - i; z <= (int)playerChunkPos.z + i; z++) {
 					if (!gameRunning) return; // Allows game closing when loop still running
 
-					const int dx = std::abs(x - (int)playerChunkPos.x);
-					const int dz = std::abs(z - (int)playerChunkPos.z);
+					if (x * x + z * z > chunkRenderDistance * chunkRenderDistance) continue;
 
-					if (std::max({ dx, dz }) != i) continue;
-						
+					std::lock_guard<std::mutex> lock(chunkMutex);
 					chunkGenerator.GenerateChunk(x, z);
-						
-					if (playerChunkPos != currentPlayerChunkPos) break;
+					chunkCV.notify_one();
 				}
-
-				if (playerChunkPos != currentPlayerChunkPos) break;
 			}
-
-			if (playerChunkPos != currentPlayerChunkPos) break;
 		}
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -189,8 +204,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	chunkGenerator.Init(&core, &renderer);
 
 	std::thread worldGenThread(GenerateWorld, std::ref(chunkGenerator));
-
-	std::unordered_map<std::string, GameObject> chunkGameObjects;
+	std::thread chunkCreateThread(LoadChunks, std::ref(chunkGenerator));
 
 	gameRunning = true;
 	while (true) {
@@ -234,32 +248,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		//}
 		core.BeginFrame();
 
-		// Upload up to 4 chunks per frame
-		for (int i = 0; i < 4; i++) {
-			Chunk* chunk = nullptr;
-			{
-				std::lock_guard lock(chunkGenerator.chunksMutex);
-				if (chunkGenerator.chunkQueue.empty()) break;
-				chunk = chunkGenerator.chunkQueue.front();
-				chunkGenerator.chunkQueue.pop_front();
-				chunkGenerator.queuedChunks.erase(chunk);
-			}
-
-			if (chunk == nullptr) continue;
-			chunk->UpdateMeshData();
-			chunkGameObjects.try_emplace(chunk->GetMeshData().name, chunk->GetGameObject(&core, &meshManager));
-		}
-
-		std::vector<GameObject> chunkGameObjectVector;
-		chunkGameObjectVector.reserve(chunkGameObjects.size());
-
-		for (auto kv : chunkGameObjects) {
-			chunkGameObjectVector.push_back(kv.second);
-		}
-
 		// Render Objects
 		renderer.Draw(&core, objects, viewProjection);
-		renderer.Draw(&core, chunkGameObjectVector, viewProjection);
+		renderer.Draw(&core, chunkGameObjects, viewProjection);
 
 		core.FinishFrame();
 	}

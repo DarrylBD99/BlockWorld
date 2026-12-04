@@ -12,7 +12,6 @@
 #include <string>
 #include <deque>
 #include <unordered_set>
-#include <mutex>
 
 enum BlockType : uint8_t {
 	Air = 0,
@@ -216,15 +215,12 @@ private:
 public:
 	std::deque<Chunk*> chunkQueue;
 	std::unordered_set<Chunk*> queuedChunks;
-	std::mutex chunksMutex;
 
 	void Init(Core* core, Renderer* renderer) {
 		renderer->LoadTextures(core, Chunk::TextureList);
 	}
 
 	void AddChunkToQueue(Chunk* chunk) {
-		std::lock_guard lock(chunksMutex);
-
 		if (queuedChunks.contains(chunk)) return;
 
 		chunkQueue.push_back(chunk);

@@ -490,7 +490,7 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 	hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
 
 	if (FAILED(hr)) {
-		MessageBoxA(nullptr, "Failed to create the upload buffer", "", 0);
+		MessageBoxA(nullptr, "Failed to create the upload buffer", "UploadResource", 0);
 		exit(0);
 	}
 
@@ -500,7 +500,7 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 
 	if (FAILED(hr) || mappedData == nullptr) {
 		uploadBuffer->Release();
-		MessageBoxA(nullptr, "Failed to map upload buffer", "Error", 0);
+		MessageBoxA(nullptr, "Failed to map upload buffer", "UploadResource", 0);
 		return;
 	}
 

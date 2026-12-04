@@ -128,7 +128,11 @@ public:
 	}
 
 	int Find(const std::string& filename) const {
-		return textureArrays[textures.at(filename)].heapOffset;
+		auto it = textures.find(filename);
+		if (it == textures.end()) return 0;
+		
+		TextureArray textureArray = textureArrays[it->second];
+		return textureArray.heapOffset;
 	}
 
 	void Release() {
