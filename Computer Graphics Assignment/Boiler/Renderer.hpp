@@ -40,18 +40,17 @@ public:
 		core->BeginRenderPass();
 		psos.Bind(core, "Static");
 
-		for (const GameObject& obj : objects) {
-			Matrix world = obj.World();
+		for (unsigned int i = 0; i < objects.size(); i++) {
+			Matrix world = objects[i].World();
 			shaders.Update("Static", "World", &world);
 			shaders.Update("Static", "ViewProjection", &viewProjection);
 			shaders.Apply(core, "Static");
 
-			for (std::string textureFilename : obj.textureFilenames) {
+			for (std::string textureFilename : objects[i].textureFilenames) {
 				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
 			}
 
-			if (obj.mesh == nullptr) continue;
-			obj.mesh->Draw(core);
+			objects[i].mesh->Draw(core);
 		}
 	}
 };
