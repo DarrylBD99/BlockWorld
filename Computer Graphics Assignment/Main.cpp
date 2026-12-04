@@ -241,17 +241,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		Matrix view = Matrix::LookatMatrix(playerPosition, playerPosition + lookingDirection, Vec3(0, 1, 0));
 		Matrix viewProjection = projection * view;
-		
-		//time += dt;
 
-		//for (int i = 0; i < 4; i++) {
-		//	float angle = time + i * float(std::numbers::pi) / 2.0f;
-		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
-		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
-		//}
 		core.BeginFrame();
 
-		// Render Objects
 		renderer.Draw(&core, objects, viewProjection);
 		renderer.Draw(&core, chunkGameObjects, viewProjection);
 

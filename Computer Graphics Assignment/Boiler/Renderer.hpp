@@ -13,11 +13,19 @@
 #include <vector>
 #include <string>
 
+struct Lighting {
+	Vec3 direction = Vec3(0.65f, -0.75f, 0.45f).Normalize();
+	float ambient = 0.35f;
+	Vec3 color = Vec3(0.70f, 0.68f, 0.62f);
+};
+
 class Renderer {
 private:
 	PSOManager psos;
 	ShaderManager shaders;
 	TextureManager textures;
+
+	Lighting lighting;
 
 public:
 	TextureManager& GetTextures() { return textures; }
@@ -41,9 +49,16 @@ public:
 		psos.Bind(core, "Static");
 
 		for (unsigned int i = 0; i < objects.size(); i++) {
+			// Camera View
 			Matrix world = objects[i].World();
-			shaders.Update("Static", "World", &world);
-			shaders.Update("Static", "ViewProjection", &viewProjection);
+			Update("World", &world);
+			Update("ViewProjection", &viewProjection);
+
+			// Lighting
+			Update("lightDirection", &lighting.direction);
+			Update("ambient", &lighting.ambient);
+			Update("lightColour", &lighting.color);
+
 			shaders.Apply(core, "Static");
 
 			for (std::string textureFilename : objects[i].textureFilenames) {
