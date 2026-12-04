@@ -259,6 +259,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	win.LockMouse(false);
 
 	worldGenThread.join();
+	chunkCreateThread.join();
 	core.FlushGraphicsQueue();
 	core.Release();
 }
