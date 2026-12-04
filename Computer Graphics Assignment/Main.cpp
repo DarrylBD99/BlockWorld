@@ -96,7 +96,6 @@ MeshManager meshManager;
 GEMLoader::GEMModelLoader modelLoader;
 
 int chunkRenderDistance = 12;
-std::mutex chunksMutex;
 
 std::atomic<bool> gameRunning{ true };
 
@@ -127,11 +126,9 @@ void GenerateWorld(ChunkGenerator& chunkGenerator) {
 						const int dz = std::abs(z - playerChunkPos->z);
 
 						if (std::max({ dx, dy, dz }) != i) continue;
-						{
-							std::lock_guard<std::mutex> lock(chunksMutex);
-							chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
-						}
-
+						
+						chunkGenerator.GenerateChunk(Vec3{ (float)x, (float)y, (float)z });
+						
 						if (*playerChunkPos != currentPlayerChunkPos) break;
 					}
 
@@ -204,6 +201,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	while (true) {
 		win.ProcessMessages();
 
+		if (win.IsKeyPressed(VK_ESCAPE)) break;
+
 		dt = timer.dt();
 
 		yaw += win.GetMouseDeltaX() * mouseSensitivity;
@@ -238,12 +237,13 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
 		//	lights[i] = Vec4(512.0f + cosf(angle) * 307.0f, 512.0f + sinf(angle) * 307.0f, 0, 0);
 		//}
+		core.BeginFrame();
 
 		// Upload up to 4 chunks per frame
 		for (int i = 0; i < 4; i++) {
 			Chunk* chunk = nullptr;
 			{
-				std::lock_guard lock(chunksMutex);
+				std::lock_guard lock(chunkGenerator.chunksMutex);
 				if (chunkGenerator.chunkQueue.empty()) break;
 				chunk = chunkGenerator.chunkQueue.front();
 				chunkGenerator.chunkQueue.pop_front();
@@ -255,12 +255,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 			chunkGameObjects.push_back(chunk->GetGameObject(&core, &meshManager));
 		}
 
-		core.BeginFrame();
-		if (win.IsKeyPressed(VK_ESCAPE)) {
-			break;
-		}
+		// Render Objects
 		renderer.Draw(&core, objects, viewProjection);
 		renderer.Draw(&core, chunkGameObjects, viewProjection);
+
 		core.FinishFrame();
 	}
 
