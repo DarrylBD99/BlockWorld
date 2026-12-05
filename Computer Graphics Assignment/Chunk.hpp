@@ -99,6 +99,32 @@ public:
 		return chunkData[GetIndex(x, y, z)].IsSolid();
 	}
 
+	void CreateCubeModel(const Vec3& worldPosition, const Block& block, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices) {
+		for (unsigned int f = 0; f < 6; f++) { // loop through each face
+			const Chunk* neighbor = (f < 4) ? neighbors[f] : nullptr;
+			Face face = Block::cubeFaces[f];
+
+			Vec3 facePos = worldPosition + face.normal;
+
+			// Render Faces if next to Air
+			if (IsBlockSolid(facePos.x, facePos.y, facePos.z, neighbor)) continue;
+			
+			Mesh::CreatePlane(vertices, indices, face.normal, face.up, worldPosition + face.normal * 0.5, 1.0f, 1.0f, block.GetTexture(f));
+		}
+	}
+
+	void CreateModel(const Vec3& worldPosition, const Block& block, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices) {
+		switch (block.GetModel())
+		{
+		case BlockModel::Cube: {
+			CreateCubeModel(worldPosition, block, vertices, indices);
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
 	void UpdateMeshData(MeshManager* meshManager) {
 		std::vector<Vertex> vertices;
 		std::vector<unsigned int> indices;
@@ -106,23 +132,14 @@ public:
 		for (unsigned int i = 0; i < DATA_SIZE; i++) {
 			const Block& block = chunkData[i];
 			if (block.GetType() == BlockType::Air) continue;
-			int y = i % CHUNK_HEIGHT;
-			int x = (i / CHUNK_HEIGHT) % CHUNK_SIZE;
-			int z = i / (CHUNK_HEIGHT * CHUNK_SIZE);
-
-			Vec3 offset{ float(x), float(y), float(z) };
-			for (unsigned int f = 0; f < 6; f++) { // loop through each face
-				const Chunk* neighbor = (f < 4) ? neighbors[f] : nullptr;
-				Face face = Block::cubeFaces[f];
-
-				int faceX = x + (int)face.normal.x;
-				int faceY = y + (int)face.normal.y;
-				int faceZ = z + (int)face.normal.z;
-
-				// Render Faces if next to Air
-				if (!IsBlockSolid(faceX, faceY, faceZ, neighbor))
-					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset, block.GetTexture(f));
-			}
+			
+			Vec3 worldPos {
+				float((i / CHUNK_HEIGHT) % CHUNK_SIZE),
+				float(i % CHUNK_HEIGHT),
+				float(i / (CHUNK_HEIGHT * CHUNK_SIZE))
+			};
+			
+			CreateModel(worldPos, block, vertices, indices);
 		}
 
 		meshManager->AddDeferred(name, vertices, indices);

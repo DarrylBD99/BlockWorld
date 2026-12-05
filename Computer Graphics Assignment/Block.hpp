@@ -86,6 +86,13 @@ public:
 		return type;
 	}
 
+	BlockModel GetModel() const {
+		auto it = blockModel.find(type);
+		if (it == blockModel.end()) return BlockModel::Cube;
+
+		return it->second;
+	}
+
 	Block() {
 		Init(BlockType::Air);
 	}
