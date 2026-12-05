@@ -3,6 +3,7 @@
 #include "Boiler/Math.h"
 #include "Boiler/Mesh.hpp"
 #include "Block.hpp"
+#include "Player.hpp"
 
 #define DB_PERLIN_IMPL
 #include "Boiler/db_perlin.hpp"
@@ -13,6 +14,7 @@
 #include <string>
 #include <deque>
 #include <unordered_set>
+#include <atomic>
 
 class Chunk {
 public:
@@ -169,31 +171,49 @@ struct std::hash<ChunkCoord> {
 
 class ChunkGenerator {
 private:
-	double heightMap;
+	int chunkRenderDistance = 12;
 
 	std::unordered_map<ChunkCoord, Chunk> chunks;
 
-public:
+	std::thread worldGenThread;
+	std::thread chunkCreateThread;
+
+	std::atomic<bool> threadKill = false;
 	std::deque<Chunk*> chunkQueue;
 	std::unordered_set<Chunk*> queuedChunks;
+	std::mutex chunkMutex;
+	std::condition_variable chunkCV;
 
-	void Init(Core* core, Renderer* renderer) {
-		renderer->LoadTextures(core, Block::textureList);
+	Player* player = nullptr;
+public:
+	std::unordered_set<std::string> chunkGameObjectNames;
+	std::vector<GameObject> chunkGameObjects;
+
+	void CreateChunkMesh(MeshManager* meshManager) {
+		while (!threadKill) {
+			std::unique_lock<std::mutex> lock(chunkMutex);
+			chunkCV.wait(lock, [&] { return !chunkQueue.empty(); });
+
+			if (threadKill) return; // Allows game closing when loop still running
+
+			Chunk* chunk = chunkQueue.front();
+			chunkQueue.pop_front();
+			queuedChunks.erase(chunk);
+
+			chunk->UpdateMeshData(meshManager);
+			auto it = chunkGameObjectNames.find(chunk->GetName());
+			if (it == chunkGameObjectNames.end()) {
+				chunkGameObjectNames.emplace(chunk->GetName());
+				chunkGameObjects.push_back(chunk->GetGameObject(meshManager));
+			}
+		}
 	}
 
-	void AddChunkToQueue(Chunk* chunk) {
-		if (queuedChunks.contains(chunk)) return;
-
-		chunkQueue.push_back(chunk);
-		queuedChunks.emplace(chunk);
-	}
-
-	// Returns nullptr if this chunk was already generated (so it is only ever queued once)
-	Chunk* GenerateChunk(int chunkX, int chunkZ) {
+	void GenerateChunk(int chunkX, int chunkZ) {
 		ChunkCoord chunkCoord = { chunkX, chunkZ };
 
 		auto [iteration, inserted] = chunks.try_emplace(chunkCoord);
-		if (!inserted) return nullptr;
+		if (!inserted) return;
 
 		Chunk& chunk = iteration->second;
 		chunk.InitChunk(chunkX, chunkZ);
@@ -201,7 +221,7 @@ public:
 		for (unsigned int i = 0; i < 4; i++) {
 			Vec3 neighborOffset = Block::cubeFaces[i].normal;
 			ChunkCoord neighborChunkCoord = { chunkCoord.x + (int)neighborOffset.x, chunkCoord.z + (int)neighborOffset.z };
-			
+
 			auto it = chunks.find(neighborChunkCoord);
 			if (it == chunks.end()) continue;
 
@@ -210,11 +230,71 @@ public:
 
 			int inverseOffset = (i % 2 == 0) ? 1 : -1;
 			neighbor->neighbors[i + inverseOffset] = &chunk;
-			
+
 			AddChunkToQueue(neighbor);
 		}
 
 		AddChunkToQueue(&chunk);
-		return &chunk;
+		return;
+	}
+
+	void GenerateWorld() {
+		Vec3 playerChunkPos;
+		bool hasPlayerChunk = false;
+
+		while (!threadKill) {
+			Vec3 currentPlayerChunkPos{
+				std::floor(player->worldPosition.x / Chunk::CHUNK_SIZE),
+				std::floor(player->worldPosition.y / Chunk::CHUNK_SIZE),
+				std::floor(player->worldPosition.z / Chunk::CHUNK_SIZE)
+			};
+
+			if (hasPlayerChunk && playerChunkPos == currentPlayerChunkPos) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+				continue;
+			}
+			
+			hasPlayerChunk = true;
+			playerChunkPos = currentPlayerChunkPos;
+
+			for (int i = 0; i < chunkRenderDistance; i++) {
+				for (int x = (int)playerChunkPos.x - i; x <= (int)playerChunkPos.x + i; x++) {
+					for (int z = (int)playerChunkPos.z - i; z <= (int)playerChunkPos.z + i; z++) {
+						if (threadKill) return; // Allows game closing when loop still running
+
+						if (x * x + z * z > chunkRenderDistance * chunkRenderDistance) continue;
+
+						GenerateChunk(x, z);
+					}
+				}
+			}
+
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		}
+	}
+
+	void Init(Core* core, Renderer* renderer, MeshManager* meshManager, Player* player_) {
+		player = player_;
+
+		renderer->LoadTextures(core, Block::textureList);
+
+		worldGenThread = std::thread(&ChunkGenerator::GenerateWorld, this);
+		chunkCreateThread = std::thread(&ChunkGenerator::CreateChunkMesh, this, meshManager);
+	}
+
+	void WaitForThreads() {
+		threadKill = true;
+
+		worldGenThread.join();
+		chunkCreateThread.join();
+	}
+
+	void AddChunkToQueue(Chunk* chunk) {
+		std::lock_guard<std::mutex> lock(chunkMutex);
+		if (queuedChunks.contains(chunk)) return;
+
+		chunkQueue.push_back(chunk);
+		queuedChunks.emplace(chunk);
+		chunkCV.notify_one();
 	}
 };
