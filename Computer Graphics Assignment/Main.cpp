@@ -106,6 +106,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	height = win.GetHeight();
 
 	player.worldPosition = { 0, Chunk::SURFACE_START, -5 };
+	player.UpdateChunkPos(Chunk::CHUNK_SIZE);
 
 	core.Init(win.GetWindowHandler(), width, height);
 
@@ -174,6 +175,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		player.worldPosition += velocity * (moveSpeed * dt);
 		player.lookingDirection = (rotationY * rotationX).MulVec(forward);
+
+		player.UpdateChunkPos(Chunk::CHUNK_SIZE);
 
 		pitch = std::clamp(pitch, -1.5f, 1.5f);
 

@@ -64,22 +64,12 @@ public:
 		return y + CHUNK_HEIGHT * (x + CHUNK_SIZE * z);
 	}
 
-	void SetBlock(const int index, const BlockType blockID) {
-		if (index < 0 || index >= DATA_SIZE) {
-			std::string message = "Chunk Data Index " + std::to_string(index) + " out of bounds";
+	void SetBlock(const int x, const int y, const int z, const BlockType blockID) {
+		if (x < 0 || y < 0 || z < 0 || x >= (int)CHUNK_SIZE || y >= (int)CHUNK_HEIGHT || z >= (int)CHUNK_SIZE) {
+			std::string message = "Chunk Data Position: " + std::to_string(x) + ", " + std::to_string(y) + ", " + std::to_string(z) + " out of bounds";
 			MessageBoxA(nullptr, message.c_str(), "Set Block in Chunk Error", 0);
 			return;
 		}
-
-		chunkData[index].Init(blockID);
-	}
-
-	void SetBlock(const int x, const int y, const int z, const BlockType blockID) {
-		SetBlock(GetIndex(x, y, z), blockID);
-	}
-
-	bool IsBlockSolid(const int index) const {
-		if (index < 0 || index >= DATA_SIZE) return false;
 
 		return chunkData[index].IsSolid();
 	}
@@ -238,36 +228,39 @@ public:
 		return;
 	}
 
+	void GenerateChunkFromPos(int chunkPosX, int chunkPosZ) {
+		for (int i = 0; i < chunkRenderDistance; i++) {
+			for (int x = chunkPosX - i; x <= chunkPosX + i; x++) {
+				for (int z = chunkPosZ - i; z <= chunkPosZ + i; z++) {
+					if (threadKill) return; // Allows game closing when loop still running
+
+					auto playerChunkPos = player->GetPlayerChunkPos();
+					if (playerChunkPos.first != chunkPosX || playerChunkPos.second != chunkPosZ)
+						return;
+
+					if (x * x + z * z > chunkRenderDistance * chunkRenderDistance) continue;
+
+					std::lock_guard<std::mutex> lock(chunkMutex);
+					GenerateChunk(x, z);
+					chunkCV.notify_one();
+				}
+			}
+		}
+	}
+
 	void GenerateWorld() {
-		Vec3 playerChunkPos;
-		bool hasPlayerChunk = false;
+		bool hasGenerated = false;
+		auto chunkPos = player->GetPlayerChunkPos();
 
 		while (!threadKill) {
-			Vec3 currentPlayerChunkPos{
-				std::floor(player->worldPosition.x / Chunk::CHUNK_SIZE),
-				std::floor(player->worldPosition.y / Chunk::CHUNK_SIZE),
-				std::floor(player->worldPosition.z / Chunk::CHUNK_SIZE)
-			};
-
-			if (hasPlayerChunk && playerChunkPos == currentPlayerChunkPos) {
+			if (hasGenerated && chunkPos == player->GetPlayerChunkPos()) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(50));
 				continue;
 			}
-			
-			hasPlayerChunk = true;
-			playerChunkPos = currentPlayerChunkPos;
 
-			for (int i = 0; i < chunkRenderDistance; i++) {
-				for (int x = (int)playerChunkPos.x - i; x <= (int)playerChunkPos.x + i; x++) {
-					for (int z = (int)playerChunkPos.z - i; z <= (int)playerChunkPos.z + i; z++) {
-						if (threadKill) return; // Allows game closing when loop still running
-
-						if (x * x + z * z > chunkRenderDistance * chunkRenderDistance) continue;
-
-						GenerateChunk(x, z);
-					}
-				}
-			}
+			hasGenerated = true;
+			chunkPos = player->GetPlayerChunkPos();
+			GenerateChunkFromPos(chunkPos.first, chunkPos.second);
 
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 		}
@@ -290,11 +283,9 @@ public:
 	}
 
 	void AddChunkToQueue(Chunk* chunk) {
-		std::lock_guard<std::mutex> lock(chunkMutex);
 		if (queuedChunks.contains(chunk)) return;
 
 		chunkQueue.push_back(chunk);
 		queuedChunks.emplace(chunk);
-		chunkCV.notify_one();
 	}
 };
