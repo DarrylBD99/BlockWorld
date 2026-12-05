@@ -99,7 +99,7 @@ public:
 		return chunkData[GetIndex(x, y, z)].IsSolid();
 	}
 
-	Mesh* UpdateMeshData(MeshManager* meshManager) {
+	void UpdateMeshData(MeshManager* meshManager) {
 		std::vector<Vertex> vertices;
 		std::vector<unsigned int> indices;
 
@@ -125,8 +125,7 @@ public:
 			}
 		}
 
-		Mesh* mesh = meshManager->AddDeferred(name, vertices, indices);
-		return mesh;
+		meshManager->AddDeferred(name, vertices, indices);
 	}
 
 	std::string GetName() const {
@@ -134,9 +133,7 @@ public:
 	}
 
 	GameObject GetGameObject(MeshManager* meshManager) {
-		Mesh* mesh = meshManager->Get(name);
-
-		return { mesh, worldPosition, 1.0f, Block::textureList };
+		return { name, worldPosition, 1.0f, Block::textureList };
 	}
 };
 

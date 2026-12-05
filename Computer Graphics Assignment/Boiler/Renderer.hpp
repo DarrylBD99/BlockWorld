@@ -40,7 +40,7 @@ public:
 		textures.LoadTextures(core, textureFilenames);
 	}
 
-	void Draw(Core* core, const std::vector<GameObject>& objects, const Matrix& viewProjection) {
+	void Draw(Core* core, MeshManager* meshManager, const std::vector<GameObject>& objects, const Matrix& viewProjection) {
 		core->BeginRenderPass();
 		psos.Bind(core, "Static");
 
@@ -61,7 +61,10 @@ public:
 				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
 			}
 
-			objects[i].mesh->Draw(core);
+			Mesh* mesh = meshManager->Get(objects[i].meshName);
+
+			if (mesh == nullptr) continue;
+			mesh->Draw(core);
 		}
 	}
 };

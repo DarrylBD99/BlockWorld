@@ -63,7 +63,7 @@ private:
 public:
 	Mesh* CreateCube(Core* core);
 	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
-	Mesh* AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+	void AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 
 	void CreateDeferred(Core* core);
 
@@ -76,7 +76,7 @@ public:
 };
 
 struct GameObject {
-	const Mesh* mesh;
+	const std::string meshName;
 	Vec3 position;
 	float scale = 1.0f;
 
