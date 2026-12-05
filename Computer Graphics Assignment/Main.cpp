@@ -191,8 +191,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	renderer.LoadTextures(&core, acaciaTextures);
 
 	std::vector<GameObject> objects = {
-		{ trex, Vec3(0, 4, 0), 0.01f, trexTextures },
-		{ acacia, Vec3(-5, 0, 0), 0.02f, acaciaTextures },
+		{ "TREX", Vec3(0, 4, 0), 0.01f, trexTextures },
+		{ "ACACIA", Vec3(-5, 0, 0), 0.02f, acaciaTextures },
 	};
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
@@ -246,8 +246,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		core.BeginFrame();
 
-		renderer.Draw(&core, objects, viewProjection);
-		renderer.Draw(&core, chunkGameObjects, viewProjection);
+		renderer.Draw(&core, &meshManager, objects, viewProjection);
+		renderer.Draw(&core, &meshManager, chunkGameObjects, viewProjection);
 
 		core.FinishFrame();
 	}

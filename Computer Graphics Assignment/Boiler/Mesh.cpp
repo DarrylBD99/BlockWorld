@@ -150,12 +150,9 @@ Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<Ve
 	return &m;
 }
 
-Mesh* MeshManager::AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
+void MeshManager::AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
 	std::lock_guard<std::mutex> lock(meshMutex);
-	Mesh& m = meshes[name];
 	deferredMeshes.push({ name, vertices, indices });
-
-	return &m;
 }
 
 void MeshManager::CreateDeferred(Core* core) {
