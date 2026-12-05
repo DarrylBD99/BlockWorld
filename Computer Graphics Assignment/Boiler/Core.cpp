@@ -261,12 +261,6 @@ void Core::CreateRootSignature() {
 	serialized->Release();
 }
 
-void Core::CreateUploadAllocator() {
-	device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&uploadAllocator));
-	device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, uploadAllocator, nullptr, IID_PPV_ARGS(&uploadList));
-	uploadList->Close();
-}
-
 void Core::Init(HWND hwnd, const int width_, const int height_) {
 	width = width_;
 	height = height_;
@@ -302,20 +296,18 @@ void Core::Init(HWND hwnd, const int width_, const int height_) {
 	CreateScissorRect();
 
 	CreateRootSignature();
-	CreateUploadAllocator();
 
 	srvHeap.Init(device, 16384);
 }
 
 void Core::ResetCommandList() {
-	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
+	unsigned int frameIndex = GetFrameIndex();
 	graphicsCommandAllocator[frameIndex]->Reset();
 	graphicsCommandList[frameIndex]->Reset(graphicsCommandAllocator[frameIndex], nullptr);
 }
 
 ID3D12GraphicsCommandList4* Core::GetCommandList() const {
-	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
-	return graphicsCommandList[frameIndex];
+	return graphicsCommandList[GetFrameIndex()];
 }
 
 
@@ -356,8 +348,9 @@ void Core::FlushGraphicsQueue() {
 }
 
 void Core::BeginFrame() {
-	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
-	graphicsQueueFence[frameIndex].Wait();
+	WaitForCurrentFrame();
+
+	unsigned int frameIndex = GetFrameIndex();
 
 	D3D12_CPU_DESCRIPTOR_HANDLE renderTargetViewHandle = backbufferHeap -> GetCPUDescriptorHandleForHeapStart();
 	unsigned int renderTargetViewDescriptorSize = device -> GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
@@ -376,12 +369,16 @@ void Core::BeginFrame() {
 }
 
 void Core::FinishFrame() {
-	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
+	unsigned int frameIndex = GetFrameIndex();
 	Barrier::Add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_RENDER_TARGET,
 		D3D12_RESOURCE_STATE_PRESENT, GetCommandList());
 	RunCommandList();
 	graphicsQueueFence[frameIndex].Signal(graphicsQueue);
 	swapchain->Present(1, 0);
+}
+
+void Core::WaitForCurrentFrame() {
+	graphicsQueueFence[GetFrameIndex()].Wait();
 }
 
 void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOURCE_DESC& textureDesc, unsigned char** images, const unsigned int textureCount) {
@@ -427,9 +424,8 @@ void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOU
 		exit(0);
 	}
 
-	// Copy to Upload Allocator
-	uploadAllocator->Reset();
-	uploadList->Reset(uploadAllocator, nullptr);
+	// Copy to Upload Heap
+	ResetCommandList();
 
 	for (unsigned int i = 0; i < textureCount; i++) {
 		const unsigned char* src = images[i];
@@ -456,21 +452,18 @@ void Core::UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOU
 		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 		dst.SubresourceIndex = i;
 
-		uploadList->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+		GetCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 	}
 
 	// Copy from Upload Allocator to GPU
-	Barrier::Add(textureArrayRes, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, uploadList);
+	Barrier::Add(textureArrayRes, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, GetCommandList());
 	
-	uploadList->Close();
-	ID3D12CommandList* lists[] = { uploadList };
-	graphicsQueue->ExecuteCommandLists(1, lists);
-
+	RunCommandList();
 	FlushGraphicsQueue();
 	uploadBuffer->Release();
 }
 
-void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState) {
+void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint) {
 	if (size == 0) return;
 	HRESULT hr;
 	
@@ -509,17 +502,26 @@ void Core::UploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 	uploadBuffer->Unmap(0, nullptr);
 
 	// Copy to Upload Allocator
-	uploadAllocator->Reset();
-	uploadList->Reset(uploadAllocator, nullptr);
-	uploadList->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
+	ResetCommandList();
+
+	if (texFootprint != NULL) {
+		D3D12_TEXTURE_COPY_LOCATION src = {};
+		src.pResource = uploadBuffer;
+		src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+		src.PlacedFootprint = *texFootprint;
+		D3D12_TEXTURE_COPY_LOCATION dst = {};
+		dst.pResource = dstResource;
+		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+		dst.SubresourceIndex = 0;
+		GetCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+	} else {
+		GetCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
+	}
 
 	// Copy from Upload Allocator to GPU
-	Barrier::Add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, uploadList);
+	Barrier::Add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, GetCommandList());
 
-	uploadList->Close();
-	ID3D12CommandList* lists[] = { uploadList };
-	graphicsQueue->ExecuteCommandLists(1, lists);
-
+	RunCommandList();
 	FlushGraphicsQueue();
 	uploadBuffer->Release();
 }

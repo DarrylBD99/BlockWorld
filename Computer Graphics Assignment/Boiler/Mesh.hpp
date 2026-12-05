@@ -17,8 +17,8 @@ struct Vertex {
 
 class Mesh {
 private:
-	ID3D12Resource* vertexBuffer;
-	ID3D12Resource* indexBuffer;
+	ID3D12Resource* vertexBuffer = nullptr;
+	ID3D12Resource* indexBuffer = nullptr;
 
 	D3D12_VERTEX_BUFFER_VIEW vbView;
 	D3D12_INDEX_BUFFER_VIEW  ibView;
@@ -36,18 +36,36 @@ public:
 	static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {}, const unsigned int textureIndex = 0);
 	static void CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {});
 
+	void CreateBuffers();
+
 	void Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices);
 	void Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+	
 	void Draw(Core* core) const;
 };
 
+#include <queue>
+#include <mutex>
+
 class MeshManager {
 private:
+	struct MeshData {
+		std::string name;
+		std::vector<Vertex> vertices;
+		std::vector<unsigned int> indices;
+	};
+
 	std::unordered_map<std::string, Mesh> meshes;
+
+	std::queue<MeshData> deferredMeshes;
+	std::mutex meshMutex;
 
 public:
 	Mesh* CreateCube(Core* core);
 	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+	Mesh* AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+
+	void CreateDeferred(Core* core);
 
 	Mesh* Get(const std::string& name) {
 		auto it = meshes.find(name);
