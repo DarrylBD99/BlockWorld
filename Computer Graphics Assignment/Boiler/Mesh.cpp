@@ -47,17 +47,17 @@ Vertex Mesh::AddVertex(const Vec3& position, const Vec3& normal, const Vec3& tan
 	return AddVertex(position, normal, Vec4(tangent.x, tangent.y, tangent.z, 1.0f), u, v, textureIndex);
 }
 
-void Mesh::CreateCubePlane(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& offset, const unsigned int textureIndex) {
+void Mesh::CreatePlane(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& centerPos, const float sizeX, const float sizeY, const unsigned int textureIndex) {
 	Vec3 right = normal.Cross(up);
-	Vec3 corner = Vec3(0.5f) + (normal - right - up) * 0.5f; // made position from a corner, saving headache on collision box
-	corner += offset;
+	Vec3 halfRight = right * (sizeX * 0.5f);
+	Vec3 halfUp = up * (sizeY * 0.5f);
 
 	unsigned int baseIndex = (unsigned int)vertices.size();
 
-	vertices.push_back(AddVertex( corner				, normal, right, 0, 1, textureIndex));
-	vertices.push_back(AddVertex( corner + up			, normal, right, 0, 0, textureIndex));
-	vertices.push_back(AddVertex( corner + right + up	, normal, right, 1, 0, textureIndex));
-	vertices.push_back(AddVertex( corner + right		, normal, right, 1, 1, textureIndex));
+	vertices.push_back(AddVertex(centerPos - halfRight - halfUp, normal, right, 0, 1, textureIndex));
+	vertices.push_back(AddVertex(centerPos - halfRight + halfUp, normal, right, 0, 0, textureIndex));
+	vertices.push_back(AddVertex(centerPos + halfRight + halfUp, normal, right, 1, 0, textureIndex));
+	vertices.push_back(AddVertex(centerPos + halfRight - halfUp, normal, right, 1, 1, textureIndex));
 
 	indices.push_back(baseIndex);
 	indices.push_back(baseIndex + 1);
@@ -68,44 +68,44 @@ void Mesh::CreateCubePlane(std::vector<Vertex>& vertices, std::vector<unsigned i
 	indices.push_back(baseIndex + 3);
 }
 
-void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset, const unsigned int textureIndex) {
-	CreateCubePlane(vertices, indices, Vec3(0, 0, 1), Vec3(0, 1, 0), offset, textureIndex); // North
-	CreateCubePlane(vertices, indices, Vec3(0, 0, -1), Vec3(0, 1, 0), offset, textureIndex); // South
-	CreateCubePlane(vertices, indices, Vec3(1, 0, 0), Vec3(0, 1, 0), offset, textureIndex); // West
-	CreateCubePlane(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset, textureIndex); // East
-	CreateCubePlane(vertices, indices, Vec3(0, 1, 0), Vec3(0, 0, 1), offset, textureIndex); // Top
-	CreateCubePlane(vertices, indices, Vec3(0, -1, 0), Vec3(0, 0, 1), offset, textureIndex); // Bottom
-}
-
-void Mesh::CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset) {
-	for (int lat = 0; lat <= rings; lat++) {
-		float theta = lat * float(M_PI) / rings;
-		float sinTheta = sinf(theta);
-		float cosTheta = cosf(theta);
-		for (int lon = 0; lon <= segments; lon++) {
-			float phi = lon * 2.0f * float(M_PI) / segments;
-			float sinPhi = sinf(phi);
-			float cosPhi = cosf(phi);
-			Vec3 position(radius * sinTheta * cosPhi, radius * cosTheta, radius * sinTheta * sinPhi);
-			Vec3 normal = position.Normalize();
-			Vec4 tangent = Vec4(sinPhi, 0, -cosPhi, 1);
-			float u = 1.0f - (float)lon / segments;
-			float v = 1.0f - (float)lat / rings;
-			vertices.push_back(AddVertex(position + offset, normal, tangent, u, v));
-
-			if (lat >= rings) continue;
-			if (lon >= segments) continue;
-			int current = lat * (segments + 1) + lon;
-			int next = current + segments + 1;
-			indices.push_back(current);
-			indices.push_back(next);
-			indices.push_back(current + 1);
-			indices.push_back(current + 1);
-			indices.push_back(next);
-			indices.push_back(next + 1);
-		}
-	}
-}
+//void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const float size, const Vec3& offset, const unsigned int textureIndex) {
+//	CreatePlane(vertices, indices, Vec3( 0, 0, 1), Vec3(0, 1, 0), offset + Vec3( 0, 0, size * 0.5), size, size, textureIndex); // North
+//	CreatePlane(vertices, indices, Vec3( 0, 0,-1), Vec3(0, 1, 0), offset + Vec3( 0, 0,-size * 0.5), size, size, textureIndex); // South
+//	CreatePlane(vertices, indices, Vec3( 1, 0, 0), Vec3(0, 1, 0), offset + Vec3( size * 0.5, 0, 0), size, size, textureIndex); // West
+//	CreatePlane(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset + Vec3(-size * 0.5, 0, 0), size, size, textureIndex); // East
+//	CreatePlane(vertices, indices, Vec3( 0, 1, 0), Vec3(0, 0, 1), offset + Vec3( 0, size * 0.5, 0), size, size, textureIndex); // Top
+//	CreatePlane(vertices, indices, Vec3( 0,-1, 0), Vec3(0, 0, 1), offset + Vec3( 0,-size * 0.5, 0), size, size, textureIndex); // Bottom
+//}
+//
+//void Mesh::CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset) {
+//	for (int lat = 0; lat <= rings; lat++) {
+//		float theta = lat * float(M_PI) / rings;
+//		float sinTheta = sinf(theta);
+//		float cosTheta = cosf(theta);
+//		for (int lon = 0; lon <= segments; lon++) {
+//			float phi = lon * 2.0f * float(M_PI) / segments;
+//			float sinPhi = sinf(phi);
+//			float cosPhi = cosf(phi);
+//			Vec3 position(radius * sinTheta * cosPhi, radius * cosTheta, radius * sinTheta * sinPhi);
+//			Vec3 normal = position.Normalize();
+//			Vec4 tangent = Vec4(sinPhi, 0, -cosPhi, 1);
+//			float u = 1.0f - (float)lon / segments;
+//			float v = 1.0f - (float)lat / rings;
+//			vertices.push_back(AddVertex(position + offset, normal, tangent, u, v));
+//
+//			if (lat >= rings) continue;
+//			if (lon >= segments) continue;
+//			int current = lat * (segments + 1) + lon;
+//			int next = current + segments + 1;
+//			indices.push_back(current);
+//			indices.push_back(next);
+//			indices.push_back(current + 1);
+//			indices.push_back(current + 1);
+//			indices.push_back(next);
+//			indices.push_back(next + 1);
+//		}
+//	}
+//}
 
 void Mesh::Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices) {
 	unsigned int vbSize = numVertices * vertexSizeInBytes;
@@ -137,11 +137,11 @@ void Mesh::Draw(Core* core) const {
 	core->GetCommandList()->DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
 }
 
-Mesh* MeshManager::CreateCube(Core* core) {
-	std::vector<Vertex> verts; std::vector<unsigned int> idx;
-	Mesh::CreateCube(verts, idx);
-	return Add(core, "Cube", verts, idx);
-}
+//Mesh* MeshManager::CreateCube(Core* core) {
+//	std::vector<Vertex> verts; std::vector<unsigned int> idx;
+//	Mesh::CreateCube(verts, idx);
+//	return Add(core, "Cube", verts, idx);
+//}
 
 Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
 	Mesh& m = meshes[name];
