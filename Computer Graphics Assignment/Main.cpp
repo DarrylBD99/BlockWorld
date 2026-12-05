@@ -116,11 +116,11 @@ void LoadChunks(ChunkGenerator& chunkGenerator) {
 		chunkGenerator.chunkQueue.pop_front();
 		chunkGenerator.queuedChunks.erase(chunk);
 
-		chunk->UpdateMeshData();
-		auto it = chunkGameObjectNames.find(chunk->GetMeshData().name);
+		chunk->UpdateMeshData(&meshManager);
+		auto it = chunkGameObjectNames.find(chunk->GetName());
 		if (it == chunkGameObjectNames.end()) {
-			chunkGameObjectNames.emplace(chunk->GetMeshData().name);
-			chunkGameObjects.push_back(chunk->GetGameObject(&core, &meshManager));
+			chunkGameObjectNames.emplace(chunk->GetName());
+			chunkGameObjects.push_back(chunk->GetGameObject(&meshManager));
 		}
 	}
 }
@@ -241,6 +241,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		Matrix view = Matrix::LookatMatrix(playerPosition, playerPosition + lookingDirection, Vec3(0, 1, 0));
 		Matrix viewProjection = projection * view;
+
+		meshManager.CreateDeferred(&core);
 
 		core.BeginFrame();
 

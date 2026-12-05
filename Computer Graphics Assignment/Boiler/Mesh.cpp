@@ -149,3 +149,26 @@ Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<Ve
 
 	return &m;
 }
+
+Mesh* MeshManager::AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
+	std::lock_guard<std::mutex> lock(meshMutex);
+	Mesh& m = meshes[name];
+	deferredMeshes.push({ name, vertices, indices });
+
+	return &m;
+}
+
+void MeshManager::CreateDeferred(Core* core) {
+	bool waited = false;
+	for (unsigned int i = 0; i < deferredMeshes.size(); i++) {
+		MeshData deferredMesh;
+		std::lock_guard<std::mutex> lock(meshMutex);
+		if (deferredMeshes.empty()) return;
+		
+		deferredMesh = std::move(deferredMeshes.front());
+		deferredMeshes.pop();
+
+		if (!waited) { core->WaitForCurrentFrame(); waited = true; }
+		Add(core, deferredMesh.name, deferredMesh.vertices, deferredMesh.indices);
+	}
+}

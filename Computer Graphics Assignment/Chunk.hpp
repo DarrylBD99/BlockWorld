@@ -16,13 +16,6 @@
 
 class Chunk {
 public:
-	struct ChunkMeshData {
-		std::string name = "CHUNK";
-		Vec3 worldPosition;
-		std::vector<Vertex> vertices;
-		std::vector<unsigned int> indices;
-	};
-
 	static constexpr float NOISE_FREQUENCY = 0.01f;
 
 	static constexpr unsigned int CHUNK_SIZE = 32;
@@ -39,20 +32,22 @@ public:
 	std::vector<Chunk*> neighbors{ 4, nullptr };
 
 private:
-	ChunkMeshData meshData;
 	Block chunkData[DATA_SIZE] = {};
+
+	std::string name = "CHUNK";
+	Vec3 worldPosition;
 
 public:
 	void InitChunk(int chunkX, int chunkZ) {
-		meshData.name = "Chunk_" +
+		name = "Chunk_" +
 			std::to_string((int)chunkX) + "_" +
 			std::to_string((int)chunkZ);
 
-		meshData.worldPosition = Vec3{ (float)chunkX, 0, (float)chunkZ } * CHUNK_SIZE;
+		worldPosition = Vec3{ (float)chunkX, 0, (float)chunkZ } * CHUNK_SIZE;
 
 		for (unsigned int z = 0; z < CHUNK_SIZE; z++) {
 			for (unsigned int x = 0; x < CHUNK_SIZE; x++) {
-				const int top = GetSurfaceHeight(meshData.worldPosition.x + x, meshData.worldPosition.z + z);
+				const int top = GetSurfaceHeight(worldPosition.x + x, worldPosition.z + z);
 
 				for (int y = 0; y < top; y++) {
 					// Make Block Type Grass if block is at surface
@@ -104,9 +99,9 @@ public:
 		return chunkData[GetIndex(x, y, z)].IsSolid();
 	}
 
-	ChunkMeshData& UpdateMeshData() {
-		meshData.vertices.clear();
-		meshData.indices.clear();
+	Mesh* UpdateMeshData(MeshManager* meshManager) {
+		std::vector<Vertex> vertices;
+		std::vector<unsigned int> indices;
 
 		for (unsigned int i = 0; i < DATA_SIZE; i++) {
 			const Block& block = chunkData[i];
@@ -126,27 +121,22 @@ public:
 
 				// Render Faces if next to Air
 				if (!IsBlockSolid(faceX, faceY, faceZ, neighbor))
-					Mesh::CreateCubePlane(meshData.vertices, meshData.indices, face.normal, face.up, offset, block.GetTexture(f));
+					Mesh::CreateCubePlane(vertices, indices, face.normal, face.up, offset, block.GetTexture(f));
 			}
 		}
 
-		return meshData;
+		Mesh* mesh = meshManager->AddDeferred(name, vertices, indices);
+		return mesh;
 	}
 
-	bool HasMesh() const { return !meshData.indices.empty(); }
-
-	ChunkMeshData& GetMeshData() {
-		return meshData;
+	std::string GetName() const {
+		return name;
 	}
 
-	GameObject GetGameObject(Core* core, MeshManager* meshManager) {
-		Mesh* mesh = meshManager->Get(meshData.name);
+	GameObject GetGameObject(MeshManager* meshManager) {
+		Mesh* mesh = meshManager->Get(name);
 
-		if (mesh == nullptr) {
-			mesh = meshManager->Add(core, meshData.name, meshData.vertices, meshData.indices);
-		}
-
-		return { mesh, meshData.worldPosition, 1.0f, Block::textureList };
+		return { mesh, worldPosition, 1.0f, Block::textureList };
 	}
 };
 

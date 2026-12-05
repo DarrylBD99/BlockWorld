@@ -87,10 +87,6 @@ private:
 	// Descriptor Heap
 	DescriptorHeap srvHeap;
 
-	// Upload Allocator
-	ID3D12CommandAllocator* uploadAllocator;
-	ID3D12GraphicsCommandList4* uploadList;
-
 	void RetrieveBestAdapter(IDXGIFactory6* factory);
 	void CreateCommandQueue();
 
@@ -107,7 +103,6 @@ private:
 	void CreateScissorRect();
 
 	void CreateRootSignature();
-	void CreateUploadAllocator();
 
 public:
 	void Release();
@@ -125,8 +120,10 @@ public:
 	void BeginFrame();
 	void FinishFrame();
 
+	void WaitForCurrentFrame();
+
 	void UploadTextureArray(ID3D12Resource* textureArrayRes, const D3D12_RESOURCE_DESC& textureDesc, unsigned char** images, const unsigned int textureCount);
-	void UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState);
+	void UploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size, D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint = nullptr);
 	void BeginRenderPass();
 
 	ID3D12RootSignature* GetRootSignature() const;
