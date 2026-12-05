@@ -5,6 +5,7 @@
 #include "Boiler/GEMLoader.h"
 
 #include "Chunk.hpp"
+#include "Player.hpp"
 
 #include <thread>
 #include <functional>
@@ -88,8 +89,7 @@ float dt;
 
 int width, height;
 
-Vec3 playerPosition(0, Chunk::SURFACE_START, -5);
-Vec3 lookingDirection;
+Player player;
 
 Window win;
 Core core;
@@ -97,74 +97,15 @@ Renderer renderer;
 MeshManager meshManager;
 GEMLoader::GEMModelLoader modelLoader;
 
-int chunkRenderDistance = 12;
-std::unordered_set<std::string> chunkGameObjectNames;
-std::vector<GameObject> chunkGameObjects;
-std::mutex chunkMutex;
-std::condition_variable chunkCV;
-
 std::atomic<bool> gameRunning{ true };
-
-void LoadChunks(ChunkGenerator& chunkGenerator) {
-	while (gameRunning) {
-		std::unique_lock<std::mutex> lock(chunkMutex);
-		chunkCV.wait(lock, [&chunkGenerator] { return !chunkGenerator.chunkQueue.empty(); });
-
-		if (!gameRunning) return; // Allows game closing when loop still running
-
-		Chunk* chunk = chunkGenerator.chunkQueue.front();
-		chunkGenerator.chunkQueue.pop_front();
-		chunkGenerator.queuedChunks.erase(chunk);
-
-		chunk->UpdateMeshData(&meshManager);
-		auto it = chunkGameObjectNames.find(chunk->GetName());
-		if (it == chunkGameObjectNames.end()) {
-			chunkGameObjectNames.emplace(chunk->GetName());
-			chunkGameObjects.push_back(chunk->GetGameObject(&meshManager));
-		}
-	}
-}
-
-void GenerateWorld(ChunkGenerator& chunkGenerator) {
-	Vec3 playerChunkPos;
-	bool hasPlayerChunk = false;
-
-	while (gameRunning) {
-		Vec3 currentPlayerChunkPos;
-		currentPlayerChunkPos.x = std::floor(playerPosition.x / Chunk::CHUNK_SIZE);
-		currentPlayerChunkPos.y = std::floor(playerPosition.y / Chunk::CHUNK_SIZE);
-		currentPlayerChunkPos.z = std::floor(playerPosition.z / Chunk::CHUNK_SIZE);
-
-		if (hasPlayerChunk && playerChunkPos == currentPlayerChunkPos) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(50));
-			continue;
-		}
-		hasPlayerChunk = true;
-		playerChunkPos = currentPlayerChunkPos;
-
-		for (int i = 0; i < chunkRenderDistance; i++) {
-			for (int x = (int)playerChunkPos.x - i; x <= (int)playerChunkPos.x + i; x++) {
-				for (int z = (int)playerChunkPos.z - i; z <= (int)playerChunkPos.z + i; z++) {
-					if (!gameRunning) return; // Allows game closing when loop still running
-
-					if (x * x + z * z > chunkRenderDistance * chunkRenderDistance) continue;
-
-					std::lock_guard<std::mutex> lock(chunkMutex);
-					chunkGenerator.GenerateChunk(x, z);
-					chunkCV.notify_one();
-				}
-			}
-		}
-
-		std::this_thread::sleep_for(std::chrono::milliseconds(50));
-	}
-}
 
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
 	win.Init("My Window", 1024, 1024, 0, 0);
 
 	width = win.GetWidth();
 	height = win.GetHeight();
+
+	player.worldPosition = { 0, Chunk::SURFACE_START, -5 };
 
 	core.Init(win.GetWindowHandler(), width, height);
 
@@ -204,10 +145,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	win.LockMouse(true);
 
 	ChunkGenerator chunkGenerator;
-	chunkGenerator.Init(&core, &renderer);
-
-	std::thread worldGenThread(GenerateWorld, std::ref(chunkGenerator));
-	std::thread chunkCreateThread(LoadChunks, std::ref(chunkGenerator));
+	chunkGenerator.Init(&core, &renderer, &meshManager, &player);
 
 	gameRunning = true;
 	while (true) {
@@ -234,12 +172,12 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		if (win.IsKeyPressed(VK_SPACE)) velocity.y += 1.0f;
 		if (win.IsKeyPressed(VK_SHIFT)) velocity.y -= 1.0f;
 
-		playerPosition += velocity * (moveSpeed * dt);
-		lookingDirection = (rotationY * rotationX).MulVec(forward);
+		player.worldPosition += velocity * (moveSpeed * dt);
+		player.lookingDirection = (rotationY * rotationX).MulVec(forward);
 
 		pitch = std::clamp(pitch, -1.5f, 1.5f);
 
-		Matrix view = Matrix::LookatMatrix(playerPosition, playerPosition + lookingDirection, Vec3(0, 1, 0));
+		Matrix view = Matrix::LookatMatrix(player.worldPosition, player.worldPosition + player.lookingDirection, Vec3(0, 1, 0));
 		Matrix viewProjection = projection * view;
 
 		meshManager.CreateDeferred(&core);
@@ -247,7 +185,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		core.BeginFrame();
 
 		renderer.Draw(&core, &meshManager, objects, viewProjection);
-		renderer.Draw(&core, &meshManager, chunkGameObjects, viewProjection);
+		renderer.Draw(&core, &meshManager, chunkGenerator.chunkGameObjects, viewProjection);
 
 		core.FinishFrame();
 	}
@@ -255,8 +193,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	gameRunning = false;
 	win.LockMouse(false);
 
-	worldGenThread.join();
-	chunkCreateThread.join();
+	chunkGenerator.WaitForThreads();
 	core.FlushGraphicsQueue();
 	core.Release();
 }
