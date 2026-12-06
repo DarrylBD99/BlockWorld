@@ -84,7 +84,6 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 }
 
 float mouseSensitivity = 0.002f;
-float moveSpeed = 10.0f;
 float dt;
 
 int width, height;
@@ -95,7 +94,14 @@ Window win;
 Core core;
 Renderer renderer;
 MeshManager meshManager;
+PhysicsEngine physicsEngine;
+
 GEMLoader::GEMModelLoader modelLoader;
+
+static constexpr float gravity = -24.0f;
+static constexpr float jumpForce = 8.4f;
+static constexpr float fallMultiplier = 1.0f;
+static constexpr float maxFall = -18.0f;
 
 std::atomic<bool> gameRunning{ true };
 
@@ -105,8 +111,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	width = win.GetWidth();
 	height = win.GetHeight();
 
-	player.worldPosition = { 0, Chunk::SURFACE_START, -5 };
-	player.UpdateChunkPos(Chunk::CHUNK_SIZE);
+	player.Init({ 0.0f, (float)Chunk::GetSurfaceHeight(0, -5), -5.0f }, &physicsEngine, Chunk::CHUNK_SIZE);
 
 	core.Init(win.GetWindowHandler(), width, height);
 
@@ -148,6 +153,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	ChunkGenerator chunkGenerator;
 	chunkGenerator.Init(&core, &renderer, &meshManager, &player);
 
+	float gravityCount = 0.0f;
+
 	gameRunning = true;
 	while (true) {
 		win.ProcessMessages();
@@ -168,19 +175,39 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		if (win.IsKeyPressed('A')) velocity.x -= 1.0f;
 		if (win.IsKeyPressed('D')) velocity.x += 1.0f;
 
-		velocity = rotationY.MulVec(velocity.Normalize());
+		velocity = rotationY.MulVec(velocity.Normalize()) * Player::MOVE_SPEED * dt;
 
-		if (win.IsKeyPressed(VK_SPACE)) velocity.y += 1.0f;
-		if (win.IsKeyPressed(VK_SHIFT)) velocity.y -= 1.0f;
+		gravityCount += gravity * dt;
+		gravityCount = std::max(gravityCount, maxFall);
 
-		player.worldPosition += velocity * (moveSpeed * dt);
+		bool falling = gravityCount <= 0.0f;
+		bool grounded = falling && chunkGenerator.HitsGround(&physicsEngine, Vec3(0.0f, gravityCount * dt, 0.0f));
+
+		if (grounded) {
+			gravityCount = 0.0f;
+
+			if (win.IsKeyPressed(VK_SPACE)) gravityCount = jumpForce;
+		}
+		// Tried adding a curve where falling is faster than jumping similar to platformers
+		// Didn't like how it felt
+		//else if (falling && gravityCount > maxFall) {
+		//	gravityCount *= fallMultiplier;
+		//}
+
+		velocity.y = gravityCount * dt;
+
+		chunkGenerator.UpdatePlayerCollision(&physicsEngine, velocity);
+		player.AddVelocity(&physicsEngine, velocity);
+
+
 		player.lookingDirection = (rotationY * rotationX).MulVec(forward);
 
 		player.UpdateChunkPos(Chunk::CHUNK_SIZE);
 
+
 		pitch = std::clamp(pitch, -1.5f, 1.5f);
 
-		Matrix view = Matrix::LookatMatrix(player.worldPosition, player.worldPosition + player.lookingDirection, Vec3(0, 1, 0));
+		Matrix view = player.GetViewMatrix();
 		Matrix viewProjection = projection * view;
 
 		meshManager.CreateDeferred(&core);

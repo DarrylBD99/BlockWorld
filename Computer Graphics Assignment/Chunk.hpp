@@ -2,6 +2,7 @@
 
 #include "Boiler/Math.h"
 #include "Boiler/Mesh.hpp"
+#include "Boiler/Renderer.hpp"
 #include "Block.hpp"
 #include "Player.hpp"
 
@@ -15,6 +16,7 @@
 #include <deque>
 #include <unordered_set>
 #include <atomic>
+#include <queue>
 
 class Chunk {
 public:
@@ -71,7 +73,7 @@ public:
 			return;
 		}
 
-		return chunkData[index].IsSolid();
+		chunkData[GetIndex(x, y, z)].Init(blockID);
 	}
 
 	bool IsBlockSolid(const int x, const int y, const int z, const Chunk* neighbor = nullptr) const {
@@ -99,7 +101,7 @@ public:
 			Vec3 facePos = worldPosition + face.normal;
 
 			// Render Faces if next to Air
-			if (IsBlockSolid(facePos.x, facePos.y, facePos.z, neighbor)) continue;
+			if (IsBlockSolid((int)facePos.x, (int)facePos.y, (int)facePos.z, neighbor)) continue;
 			
 			Mesh::CreatePlane(vertices, indices, face.normal, face.up, worldPosition + face.normal * 0.5, 1.0f, 1.0f, block.GetTexture(f));
 		}
@@ -143,6 +145,69 @@ public:
 
 	GameObject GetGameObject(MeshManager* meshManager) {
 		return { name, worldPosition, 1.0f, Block::textureList };
+	}
+
+	void AddCollisionBox(const int x, const int y, const int z, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) const {
+		if (y < 0 || y >= (int)CHUNK_HEIGHT)
+			return;
+
+		if (x < 0 || z < 0 || x >= (int)CHUNK_SIZE || z >= (int)CHUNK_SIZE) {
+			if (x < 0 && neighbors[3] != nullptr) {
+				neighbors[3]->AddCollisionBox(CHUNK_SIZE - 1, y, z, collisionBoxes, blockPositions);
+				return;
+			}
+			if (x >= (int)CHUNK_SIZE && neighbors[2] != nullptr) {
+				neighbors[2]->AddCollisionBox(0, y, z, collisionBoxes, blockPositions);
+				return;
+			}
+			if (z < 0 && neighbors[1] != nullptr) {
+				neighbors[1]->AddCollisionBox(CHUNK_SIZE - 1, y, z, collisionBoxes, blockPositions);
+				return;
+			}
+			if (z >= (int)CHUNK_SIZE && neighbors[0] != nullptr) {
+				neighbors[0]->AddCollisionBox(0, y, z, collisionBoxes, blockPositions);
+				return;
+			}
+
+			return;
+		}
+
+		Block block = chunkData[GetIndex(x, y, z)];
+		if (!block.IsSolid())
+			return;
+
+		const Vec3 blockPos = worldPosition + Vec3((float)x, (float)y, (float)z);
+
+		for (const CollisionBox& collisionBox : block.GetCollisionBoxes()) {
+			collisionBoxes.push(collisionBox);
+			blockPositions.push(blockPos);
+		}
+	}
+
+	void GetGroundCollisionBoxes(const Vec3 chunkPos, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) const {
+		int x = (int)chunkPos.x;
+		int y = (int)chunkPos.y;
+		int z = (int)chunkPos.z;
+
+		for (int offsetX = -1; offsetX <= 1; offsetX++) {
+			for (int offsetZ = -1; offsetZ <= 1; offsetZ++) {
+				AddCollisionBox(x + offsetX, y - 1, z + offsetZ, collisionBoxes, blockPositions);
+			}
+		}
+	}
+
+	void GetCollisionBoxes(const Vec3 chunkPos, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) const {
+		int x = (int)chunkPos.x;
+		int y = (int)chunkPos.y;
+		int z = (int)chunkPos.z;
+
+		for (int offsetX = -1; offsetX <= 1; offsetX++) {
+			for (int offsetY = -1; offsetY <= 2; offsetY++) {
+				for (int offsetZ = -1; offsetZ <= 1; offsetZ++) {
+					AddCollisionBox(x + offsetX, y + offsetY, z + offsetZ, collisionBoxes, blockPositions);
+				}
+			}
+		}
 	}
 };
 
@@ -193,8 +258,8 @@ public:
 			chunk->UpdateMeshData(meshManager);
 			auto it = chunkGameObjectNames.find(chunk->GetName());
 			if (it == chunkGameObjectNames.end()) {
-				chunkGameObjectNames.emplace(chunk->GetName());
 				chunkGameObjects.push_back(chunk->GetGameObject(meshManager));
+				chunkGameObjectNames.emplace(chunk->GetName());
 			}
 		}
 	}
@@ -234,7 +299,7 @@ public:
 				for (int z = chunkPosZ - i; z <= chunkPosZ + i; z++) {
 					if (threadKill) return; // Allows game closing when loop still running
 
-					auto playerChunkPos = player->GetPlayerChunkPos();
+					auto playerChunkPos = player->GetPlayerChunkCoord();
 					if (playerChunkPos.first != chunkPosX || playerChunkPos.second != chunkPosZ)
 						return;
 
@@ -250,19 +315,77 @@ public:
 
 	void GenerateWorld() {
 		bool hasGenerated = false;
-		auto chunkPos = player->GetPlayerChunkPos();
+		auto chunkPos = player->GetPlayerChunkCoord();
 
 		while (!threadKill) {
-			if (hasGenerated && chunkPos == player->GetPlayerChunkPos()) {
+			if (hasGenerated && chunkPos == player->GetPlayerChunkCoord()) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(50));
 				continue;
 			}
 
 			hasGenerated = true;
-			chunkPos = player->GetPlayerChunkPos();
+			chunkPos = player->GetPlayerChunkCoord();
 			GenerateChunkFromPos(chunkPos.first, chunkPos.second);
 
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		}
+	}
+
+	bool HitsGround(PhysicsEngine* physicsEngine, Vec3 velocity) {
+		auto playerChunkCoord = player->GetPlayerChunkCoord();
+		ChunkCoord chunkCoord{ playerChunkCoord.first, playerChunkCoord.second };
+
+		auto it = chunks.find(chunkCoord);
+		if (it == chunks.end()) return true; // just so we don't fall off the edge of the world
+
+
+		std::queue<CollisionBox> collisionBoxes;
+		std::queue<Vec3> blockPositions;
+
+		Vec3 chunkPos = player->GetPlayerChunkPos(Chunk::CHUNK_SIZE);
+
+		it->second.GetCollisionBoxes(chunkPos, collisionBoxes, blockPositions);
+
+		PhysicsBody* playerBody = player->GetPhysicsBody(physicsEngine);
+
+		while (!(collisionBoxes.empty() || blockPositions.empty())) {
+			CollisionBox collisionBox = collisionBoxes.front();
+			Vec3 blockPos = blockPositions.front();
+
+			if (physicsEngine->CheckCollision(playerBody->position + velocity, blockPos, playerBody->collisionBox, collisionBox))
+				return true;
+
+			collisionBoxes.pop();
+			blockPositions.pop();
+		}
+		return false;
+	}
+
+	void UpdatePlayerCollision(PhysicsEngine* physicsEngine, Vec3& velocity) {
+		auto playerChunkCoord = player->GetPlayerChunkCoord();
+		ChunkCoord chunkCoord { playerChunkCoord.first, playerChunkCoord.second };
+
+		auto it = chunks.find(chunkCoord);
+		if (it == chunks.end()) return;
+
+
+		std::queue<CollisionBox> collisionBoxes;
+		std::queue<Vec3> blockPositions;
+
+		Vec3 chunkPos = player->GetPlayerChunkPos(Chunk::CHUNK_SIZE);
+
+		it->second.GetCollisionBoxes(chunkPos, collisionBoxes, blockPositions);
+
+		PhysicsBody* playerBody = player->GetPhysicsBody(physicsEngine);
+
+		while (!(collisionBoxes.empty() || blockPositions.empty())) {
+			CollisionBox collisionBox = collisionBoxes.front();
+			Vec3 blockPos = blockPositions.front();
+
+			physicsEngine->CheckCollision(playerBody->position, blockPos, playerBody->collisionBox, collisionBox, &velocity);
+
+			collisionBoxes.pop();
+			blockPositions.pop();
 		}
 	}
 

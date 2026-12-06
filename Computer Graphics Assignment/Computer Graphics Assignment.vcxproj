@@ -34,6 +34,7 @@
     <ClInclude Include="Boiler\GEMLoader.h" />
     <ClInclude Include="Boiler\Math.h" />
     <ClInclude Include="Boiler\Mesh.hpp" />
+    <ClInclude Include="Boiler\Physics.hpp" />
     <ClInclude Include="Boiler\Pipeline.hpp" />
     <ClInclude Include="Boiler\Renderer.hpp" />
     <ClInclude Include="Boiler\Shader.hpp" />

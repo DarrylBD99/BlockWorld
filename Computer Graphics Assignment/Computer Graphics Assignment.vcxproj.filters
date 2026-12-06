@@ -98,6 +98,9 @@
     <ClInclude Include="Block.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Boiler\Physics.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Models\acacia_003.gem">

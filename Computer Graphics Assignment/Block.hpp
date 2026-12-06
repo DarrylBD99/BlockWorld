@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Boiler/Physics.hpp"
+
 #include <cstdint>
 
 #include <unordered_map>
@@ -52,7 +54,7 @@ public:
 		"BlockTextures/GrassTop.png"
 	};
 
-	inline static const Face cubeFaces[6] = {
+	static inline const Face cubeFaces[6] = {
 		{ Vec3(0, 0, 1), Vec3(0, 1, 0) },   // north
 		{ Vec3(0, 0,-1), Vec3(0, 1, 0) },   // south
 		{ Vec3(1, 0, 0), Vec3(0, 1, 0) },   // east
@@ -61,15 +63,29 @@ public:
 		{ Vec3(0,-1, 0), Vec3(0, 0, 1) }   // bottom
 	};
 
+	static inline std::unordered_map<BlockModel, std::vector<CollisionBox>> collisionBoxes = {
+		{ BlockModel::Cube, std::vector<CollisionBox>{ { Vec3(1.0f), Vec3(0.0f) } }},
+	};
+
+
 	void Init(BlockType type_) {
 		type = type_;
+	}
+
+	std::vector<CollisionBox> GetCollisionBoxes() const {
+		if (type == BlockType::Air) return {};
+
+		auto it = collisionBoxes.find(GetModel());
+		if (it == collisionBoxes.end()) return {};
+
+		return it->second;
 	}
 
 	unsigned int GetTexture(unsigned int faceIndex) const {
 		auto it = blockTextures.find(type);
 		if (it == blockTextures.end()) return 0;
 
-		if (faceIndex > it->second.size())
+		if (faceIndex >= it->second.size())
 			return it->second[0];
 		
 		return it->second[faceIndex];
