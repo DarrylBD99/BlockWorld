@@ -14,6 +14,7 @@
 #include <atomic>
 #include <unordered_set>
 #include <string>
+#include <span>
 
 // Forces Application to use NVidia GPU
 extern "C" {
@@ -112,6 +113,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	height = win.GetHeight();
 
 	player.Init({ 0.0f, (float)Chunk::GetSurfaceHeight(0, -5), -5.0f }, &physicsEngine, Chunk::CHUNK_SIZE);
+	PhysicsBody* playerPhysicsBody = player.GetPhysicsBody(&physicsEngine);
 
 	core.Init(win.GetWindowHandler(), width, height);
 
@@ -181,7 +183,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		gravityCount = std::max(gravityCount, maxFall);
 
 		bool falling = gravityCount <= 0.0f;
-		bool grounded = falling && chunkGenerator.HitsGround(&physicsEngine, Vec3(0.0f, gravityCount * dt, 0.0f));
+		bool grounded = falling && chunkGenerator.IsColliding(&physicsEngine, player.worldPosition, playerPhysicsBody, Vec3(0.0f, gravityCount * dt, 0.0f));
 
 		if (grounded) {
 			gravityCount = 0.0f;
@@ -196,9 +198,12 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		velocity.y = gravityCount * dt;
 
-		chunkGenerator.UpdatePlayerCollision(&physicsEngine, velocity);
-		player.AddVelocity(&physicsEngine, velocity);
+		chunkGenerator.UpdateCollision(&physicsEngine, player.worldPosition, playerPhysicsBody, velocity);
 
+		// Makes sure that player doesn't fall face in the earth when chunk has not loaded
+		if (chunkGenerator.GetChunk(chunkGenerator.GetChunkCoord(player.worldPosition)) != nullptr) {
+			player.AddVelocity(&physicsEngine, velocity);
+		}
 
 		player.lookingDirection = (rotationY * rotationX).MulVec(forward);
 
@@ -215,7 +220,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		core.BeginFrame();
 
 		renderer.Draw(&core, &meshManager, objects, viewProjection);
-		renderer.Draw(&core, &meshManager, chunkGenerator.chunkGameObjects, viewProjection);
+		chunkGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
 
 		core.FinishFrame();
 	}

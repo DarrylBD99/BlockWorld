@@ -11,6 +11,7 @@
 #include <d3d12.h>
 #include <unordered_map>
 #include <vector>
+#include <span>
 #include <string>
 
 class Renderer {
@@ -40,7 +41,7 @@ public:
 		textures.LoadTextures(core, textureFilenames);
 	}
 
-	void Draw(Core* core, MeshManager* meshManager, const std::vector<GameObject>& objects, const Matrix& viewProjection) {
+	void Draw(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
 		core->BeginRenderPass();
 		psos.Bind(core, "Static");
 
@@ -57,7 +58,7 @@ public:
 
 			shaders.Apply(core, "Static");
 
-			for (std::string textureFilename : objects[i].textureFilenames) {
+			for (const std::string& textureFilename : objects[i].textureFilenames) {
 				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
 			}
 

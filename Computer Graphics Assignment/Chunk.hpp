@@ -143,7 +143,7 @@ public:
 		return name;
 	}
 
-	GameObject GetGameObject(MeshManager* meshManager) {
+	GameObject GetGameObject() {
 		return { name, worldPosition, 1.0f, Block::textureList };
 	}
 
@@ -161,11 +161,11 @@ public:
 				return;
 			}
 			if (z < 0 && neighbors[1] != nullptr) {
-				neighbors[1]->AddCollisionBox(CHUNK_SIZE - 1, y, z, collisionBoxes, blockPositions);
+				neighbors[1]->AddCollisionBox(x, y, CHUNK_SIZE - 1, collisionBoxes, blockPositions);
 				return;
 			}
 			if (z >= (int)CHUNK_SIZE && neighbors[0] != nullptr) {
-				neighbors[0]->AddCollisionBox(0, y, z, collisionBoxes, blockPositions);
+				neighbors[0]->AddCollisionBox(x, y, 0, collisionBoxes, blockPositions);
 				return;
 			}
 
@@ -209,6 +209,10 @@ public:
 			}
 		}
 	}
+
+	Vec3 GetChunkWorldPosition() const {
+		return worldPosition;
+	}
 };
 
 struct ChunkCoord {
@@ -239,10 +243,8 @@ private:
 	std::mutex chunkMutex;
 	std::condition_variable chunkCV;
 
-	Player* player = nullptr;
 public:
-	std::unordered_set<std::string> chunkGameObjectNames;
-	std::vector<GameObject> chunkGameObjects;
+	std::unordered_map<std::string, ChunkCoord> processedChunks;
 
 	void CreateChunkMesh(MeshManager* meshManager) {
 		while (!threadKill) {
@@ -256,11 +258,9 @@ public:
 			queuedChunks.erase(chunk);
 
 			chunk->UpdateMeshData(meshManager);
-			auto it = chunkGameObjectNames.find(chunk->GetName());
-			if (it == chunkGameObjectNames.end()) {
-				chunkGameObjects.push_back(chunk->GetGameObject(meshManager));
-				chunkGameObjectNames.emplace(chunk->GetName());
-			}
+			auto it = processedChunks.find(chunk->GetName());
+			if (it != processedChunks.end()) continue;
+			processedChunks.emplace(chunk->GetName(), GetChunkCoord(chunk->GetChunkWorldPosition()));
 		}
 	}
 
@@ -293,7 +293,7 @@ public:
 		return;
 	}
 
-	void GenerateChunkFromPos(int chunkPosX, int chunkPosZ) {
+	void GenerateChunkFromPos(const Player* player, int chunkPosX, int chunkPosZ) {
 		for (int i = 0; i < chunkRenderDistance; i++) {
 			for (int x = chunkPosX - i; x <= chunkPosX + i; x++) {
 				for (int z = chunkPosZ - i; z <= chunkPosZ + i; z++) {
@@ -303,7 +303,10 @@ public:
 					if (playerChunkPos.first != chunkPosX || playerChunkPos.second != chunkPosZ)
 						return;
 
-					if (x * x + z * z > chunkRenderDistance * chunkRenderDistance) continue;
+					int dx = x - chunkPosX;
+					int dz = z - chunkPosZ;
+
+					if (dx * dx + dz * dz > chunkRenderDistance * chunkRenderDistance) continue;
 
 					std::lock_guard<std::mutex> lock(chunkMutex);
 					GenerateChunk(x, z);
@@ -313,7 +316,7 @@ public:
 		}
 	}
 
-	void GenerateWorld() {
+	void GenerateWorld(const Player* player) {
 		bool hasGenerated = false;
 		auto chunkPos = player->GetPlayerChunkCoord();
 
@@ -325,34 +328,54 @@ public:
 
 			hasGenerated = true;
 			chunkPos = player->GetPlayerChunkCoord();
-			GenerateChunkFromPos(chunkPos.first, chunkPos.second);
+			GenerateChunkFromPos(player, chunkPos.first, chunkPos.second);
 
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 		}
 	}
 
-	bool HitsGround(PhysicsEngine* physicsEngine, Vec3 velocity) {
-		auto playerChunkCoord = player->GetPlayerChunkCoord();
-		ChunkCoord chunkCoord{ playerChunkCoord.first, playerChunkCoord.second };
+	Vec3 GetChunkPos(const Vec3& worldPosition, const ChunkCoord& chunkCoord) const {
+		Vec3 chunkPos = worldPosition;
+		chunkPos.x -= (float)chunkCoord.x * (float)Chunk::CHUNK_SIZE;
+		chunkPos.z -= (float)chunkCoord.z * (float)Chunk::CHUNK_SIZE;
 
-		auto it = chunks.find(chunkCoord);
-		if (it == chunks.end()) return true; // just so we don't fall off the edge of the world
+		return chunkPos;
+	}
 
+	ChunkCoord GetChunkCoord(const Vec3& worldPosition) const {
+		return ChunkCoord{
+			(int)std::floor(worldPosition.x / (float)Chunk::CHUNK_SIZE),
+			(int)std::floor(worldPosition.z / (float)Chunk::CHUNK_SIZE)
+		};
+	}
 
+	Chunk* GetChunk(const ChunkCoord& chunkCoord) {
+		auto it_chunk = chunks.find(chunkCoord);
+		if (it_chunk == chunks.end()) return nullptr;
+
+		return &it_chunk->second;
+	}
+
+	bool GetCollisions(const Vec3& worldPosition, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) {
+		ChunkCoord chunkCoord = GetChunkCoord(worldPosition);
+		Chunk* chunk = GetChunk(chunkCoord);
+		if (chunk == nullptr) return false;
+
+		chunk->GetCollisionBoxes(GetChunkPos(worldPosition, chunkCoord), collisionBoxes, blockPositions);
+		return !(collisionBoxes.empty() || blockPositions.empty());
+	}
+
+	bool IsColliding(PhysicsEngine* physicsEngine, const Vec3& worldPosition, const PhysicsBody* physicsBody, Vec3 velocity) {
 		std::queue<CollisionBox> collisionBoxes;
 		std::queue<Vec3> blockPositions;
 
-		Vec3 chunkPos = player->GetPlayerChunkPos(Chunk::CHUNK_SIZE);
-
-		it->second.GetCollisionBoxes(chunkPos, collisionBoxes, blockPositions);
-
-		PhysicsBody* playerBody = player->GetPhysicsBody(physicsEngine);
-
+		if (!GetCollisions(worldPosition, collisionBoxes, blockPositions)) return false;
+		
 		while (!(collisionBoxes.empty() || blockPositions.empty())) {
 			CollisionBox collisionBox = collisionBoxes.front();
 			Vec3 blockPos = blockPositions.front();
 
-			if (physicsEngine->CheckCollision(playerBody->position + velocity, blockPos, playerBody->collisionBox, collisionBox))
+			if (physicsEngine->CheckCollision(physicsBody->position + velocity, blockPos, physicsBody->collisionBox, collisionBox))
 				return true;
 
 			collisionBoxes.pop();
@@ -361,45 +384,33 @@ public:
 		return false;
 	}
 
-	void UpdatePlayerCollision(PhysicsEngine* physicsEngine, Vec3& velocity) {
-		auto playerChunkCoord = player->GetPlayerChunkCoord();
-		ChunkCoord chunkCoord { playerChunkCoord.first, playerChunkCoord.second };
-
-		auto it = chunks.find(chunkCoord);
-		if (it == chunks.end()) return;
-
-
+	void UpdateCollision(PhysicsEngine* physicsEngine, const Vec3& worldPosition, const PhysicsBody* physicsBody, Vec3& velocity) {
 		std::queue<CollisionBox> collisionBoxes;
 		std::queue<Vec3> blockPositions;
 
-		Vec3 chunkPos = player->GetPlayerChunkPos(Chunk::CHUNK_SIZE);
-
-		it->second.GetCollisionBoxes(chunkPos, collisionBoxes, blockPositions);
-
-		PhysicsBody* playerBody = player->GetPhysicsBody(physicsEngine);
+		if (!GetCollisions(worldPosition, collisionBoxes, blockPositions)) return;
 
 		while (!(collisionBoxes.empty() || blockPositions.empty())) {
 			CollisionBox collisionBox = collisionBoxes.front();
 			Vec3 blockPos = blockPositions.front();
 
-			physicsEngine->CheckCollision(playerBody->position, blockPos, playerBody->collisionBox, collisionBox, &velocity);
+			physicsEngine->CheckCollision(physicsBody->position, blockPos, physicsBody->collisionBox, collisionBox, &velocity);
 
 			collisionBoxes.pop();
 			blockPositions.pop();
 		}
 	}
 
-	void Init(Core* core, Renderer* renderer, MeshManager* meshManager, Player* player_) {
-		player = player_;
-
+	void Init(Core* core, Renderer* renderer, MeshManager* meshManager, Player* player) {
 		renderer->LoadTextures(core, Block::textureList);
 
-		worldGenThread = std::thread(&ChunkGenerator::GenerateWorld, this);
+		worldGenThread = std::thread(&ChunkGenerator::GenerateWorld, this, player);
 		chunkCreateThread = std::thread(&ChunkGenerator::CreateChunkMesh, this, meshManager);
 	}
 
 	void WaitForThreads() {
 		threadKill = true;
+		chunkCV.notify_all();
 
 		worldGenThread.join();
 		chunkCreateThread.join();
@@ -410,5 +421,17 @@ public:
 
 		chunkQueue.push_back(chunk);
 		queuedChunks.emplace(chunk);
+	}
+
+	void DrawChunks(Core* core, Renderer* renderer, MeshManager* meshManager, const Matrix& viewProjection) {
+		const unsigned int chunkCount = processedChunks.size();
+		std::vector<GameObject> chunkGameObjects;
+		chunkGameObjects.reserve(chunkCount);
+
+		for (const auto& pair : processedChunks) {
+			chunkGameObjects.push_back(chunks.at(pair.second).GetGameObject());
+		}
+		
+		renderer->Draw(core, meshManager, chunkGameObjects, viewProjection);
 	}
 };
