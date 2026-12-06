@@ -103,7 +103,7 @@ public:
 			// Render Faces if next to Air
 			if (IsBlockSolid((int)facePos.x, (int)facePos.y, (int)facePos.z, neighbor)) continue;
 			
-			Mesh::CreatePlane(vertices, indices, face.normal, face.up, worldPosition + face.normal * 0.5, 1.0f, 1.0f, block.GetTexture(f));
+			Mesh::CreatePlane(vertices, indices, face.normal, face.up, worldPosition + Vec3(0.5f, 0.5f, 0.5f) + face.normal * 0.5, 1.0f, 1.0f, block.GetTexture(f));
 		}
 	}
 
@@ -265,7 +265,7 @@ public:
 	void CreateChunkMesh(MeshManager* meshManager) {
 		while (!threadKill) {
 			std::unique_lock<std::mutex> lock(chunkMutex);
-			chunkCV.wait(lock, [&] { return !chunkQueue.empty(); });
+			chunkCV.wait(lock, [&] { return !chunkQueue.empty() || threadKill; });
 
 			if (threadKill) return; // Allows game closing when loop still running
 
@@ -446,9 +446,9 @@ public:
 
 			if (neighborChunk != nullptr) {
 				if (meshManager->HasDeferred(neighborChunk->GetName())) {
-					chunk->UpdateMeshData(meshManager);
+					neighborChunk->UpdateMeshData(meshManager);
 				} else {
-					chunk->UpdateMeshData(meshManager, core);
+					neighborChunk->UpdateMeshData(meshManager, core);
 				}
 			}
 			

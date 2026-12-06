@@ -13,6 +13,8 @@ void Window::ProcessMessages() {
 	mouseDeltaX = 0.0f;
 	mouseDeltaY = 0.0f;
 
+	UpdateMouseLock();
+
 	MSG msg;
 	ZeroMemory(&msg, sizeof(MSG));
 	while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -121,13 +123,14 @@ void Window::LockMouse(bool isLock) {
 	mouseLocked = isLock;
 
 	ShowCursor(!isLock);
+	if (!isLock) ClipCursor(nullptr);
+}
 
-	if (isLock) {
-		RECT rect;
-		GetClientRect(hwnd, &rect);
-		MapWindowPoints(hwnd, nullptr, (POINT*)&rect, 2);
-		ClipCursor(&rect);
-	} else {
-		ClipCursor(nullptr);
-	}
+void Window::UpdateMouseLock() {
+	if (!mouseLocked) return;
+	if (GetForegroundWindow() != hwnd) { ClipCursor(nullptr); return; }
+
+	RECT rect;
+	GetClientRect(hwnd, &rect);
+	ClipCursor(&rect);
 }

@@ -13,7 +13,7 @@ private:
 	Vec3 worldPosition;
 	Vec3 lookingDirection;
 
-	inline static const Vec3 cameraOffset = Vec3(-0.5f, 1.5f, -0.5f);
+	inline static const Vec3 cameraOffset = Vec3(0.1f, 1.5f, 0.1f);
 
 public:
 

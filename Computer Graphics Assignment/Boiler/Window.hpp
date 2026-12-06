@@ -52,4 +52,5 @@ public:
 	int GetHeight() const { return height; }
 
 	void LockMouse(bool isLock);
+	void UpdateMouseLock();
 };
