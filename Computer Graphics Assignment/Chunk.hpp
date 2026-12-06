@@ -119,7 +119,7 @@ public:
 		}
 	}
 
-	void UpdateMeshData(MeshManager* meshManager) {
+	void UpdateMeshData(MeshManager* meshManager, Core* core = nullptr) {
 		std::vector<Vertex> vertices;
 		std::vector<unsigned int> indices;
 
@@ -136,7 +136,8 @@ public:
 			CreateModel(worldPos, block, vertices, indices);
 		}
 
-		meshManager->AddDeferred(name, vertices, indices);
+		if (core != nullptr) meshManager->Add(core, name, vertices, indices);
+		else meshManager->AddDeferred(name, vertices, indices);
 	}
 
 	std::string GetName() const {
@@ -208,6 +209,21 @@ public:
 				}
 			}
 		}
+	}
+
+	bool BreakBlockAtChunkPos(const Vec3& chunkPosition) {
+		int x = (int)chunkPosition.x;
+		int y = (int)chunkPosition.y;
+		int z = (int)chunkPosition.z;
+
+		if (x < 0 || y < 0 || z < 0 || x >= (int)CHUNK_SIZE || y >= (int)CHUNK_HEIGHT || z >= (int)CHUNK_SIZE)
+			return false;
+
+		Block& block = chunkData[GetIndex(x, y, z)];
+		if (block.GetType() == BlockType::Air) return false;
+
+		block.Init(BlockType::Air);
+		return true;
 	}
 
 	Vec3 GetChunkWorldPosition() const {
@@ -299,8 +315,8 @@ public:
 				for (int z = chunkPosZ - i; z <= chunkPosZ + i; z++) {
 					if (threadKill) return; // Allows game closing when loop still running
 
-					auto playerChunkPos = player->GetPlayerChunkCoord();
-					if (playerChunkPos.first != chunkPosX || playerChunkPos.second != chunkPosZ)
+					ChunkCoord playerChunkPos = GetChunkCoord(player->GetWorldPosition());
+					if (playerChunkPos.x != chunkPosX || playerChunkPos.z != chunkPosZ)
 						return;
 
 					int dx = x - chunkPosX;
@@ -318,17 +334,17 @@ public:
 
 	void GenerateWorld(const Player* player) {
 		bool hasGenerated = false;
-		auto chunkPos = player->GetPlayerChunkCoord();
+		ChunkCoord chunkPos = GetChunkCoord(player->GetWorldPosition());
 
 		while (!threadKill) {
-			if (hasGenerated && chunkPos == player->GetPlayerChunkCoord()) {
+			if (hasGenerated && chunkPos == GetChunkCoord(player->GetWorldPosition())) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(50));
 				continue;
 			}
 
 			hasGenerated = true;
-			chunkPos = player->GetPlayerChunkCoord();
-			GenerateChunkFromPos(player, chunkPos.first, chunkPos.second);
+			chunkPos = GetChunkCoord(player->GetWorldPosition());
+			GenerateChunkFromPos(player, chunkPos.x, chunkPos.z);
 
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 		}
@@ -399,6 +415,57 @@ public:
 			collisionBoxes.pop();
 			blockPositions.pop();
 		}
+	}
+
+	bool BreakBlockAtPosition(Core* core, MeshManager* meshManager, const Vec3& worldPosition) {
+		ChunkCoord chunkCoord = GetChunkCoord(worldPosition);
+		Chunk* chunk = GetChunk(chunkCoord);
+		if (chunk == nullptr) return false;
+
+		Vec3 chunkPos = GetChunkPos(worldPosition, chunkCoord);
+
+		if (chunk->BreakBlockAtChunkPos(chunkPos)) {
+			chunk->UpdateMeshData(meshManager, core);
+			
+			if (!(chunkPos.x == 0 || chunkPos.z == 0 || chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1 || chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1))
+				return true;
+			
+			unsigned int neighborIndex = 0;
+				
+			if (chunkPos.x == 0) {
+				neighborIndex = 3;
+			} else if (chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1) {
+				neighborIndex = 2;
+			} else if (chunkPos.z == 0) {
+				neighborIndex = 1;
+			} else if (chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1) {
+				neighborIndex = 0;
+			}
+
+			Chunk* neighborChunk = chunk->neighbors[neighborIndex];
+
+			if (neighborChunk != nullptr) {
+				if (meshManager->HasDeferred(neighborChunk->GetName())) {
+					chunk->UpdateMeshData(meshManager);
+				} else {
+					chunk->UpdateMeshData(meshManager, core);
+				}
+			}
+			
+			return true;
+		}
+
+		return false;
+	}
+
+	bool BreakBlock(Core* core, MeshManager* meshManager, const Vec3& rayStartPosition, const Vec3 rayDirection, unsigned int distance = 5) {
+		Vec3 rayPosition = rayStartPosition;
+		for (unsigned int i = 0; i <= distance; i++) {
+			if (BreakBlockAtPosition(core, meshManager, rayPosition)) return true;
+			rayPosition += rayDirection;
+		}
+
+		return false;
 	}
 
 	void Init(Core* core, Renderer* renderer, MeshManager* meshManager, Player* player) {

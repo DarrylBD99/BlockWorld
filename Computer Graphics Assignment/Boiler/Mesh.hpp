@@ -45,6 +45,7 @@ public:
 };
 
 #include <queue>
+#include <deque>
 #include <mutex>
 
 class MeshManager {
@@ -57,6 +58,7 @@ private:
 
 	std::unordered_map<std::string, Mesh> meshes;
 
+	std::deque<std::string> deferredMeshNames;
 	std::queue<MeshData> deferredMeshes;
 	std::mutex meshMutex;
 
@@ -64,6 +66,10 @@ public:
 	//Mesh* CreateCube(Core* core);
 	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 	void AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+
+	bool HasDeferred(const std::string& name) const {
+		return std::find(deferredMeshNames.begin(), deferredMeshNames.end(), name) != deferredMeshNames.end();
+	}
 
 	void CreateDeferred(Core* core);
 

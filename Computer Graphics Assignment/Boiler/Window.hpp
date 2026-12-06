@@ -39,6 +39,7 @@ public:
 	void Init(const std::string window_name, const int window_width, const int window_height, const int window_x, const int window_y);
 
 	HWND GetWindowHandler() const { return hwnd; }
+	bool MousePressed(uint8_t index) const { return mouseButtons[index]; }
 	bool IsKeyPressed(char key) const { return keys[key]; }
 
 	int GetMouseX() const { return mouseX; }

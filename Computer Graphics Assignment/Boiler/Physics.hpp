@@ -27,6 +27,13 @@ private:
 
 	static constexpr float ERROR_WINDOW = 0.001f;
 
+	PhysicsBody GetPhysicsBodyConst(std::string name) const {
+		auto it = bodies.find(name);
+		if (it == bodies.end()) return {};
+
+		return it->second;
+	}
+
 public:
 
 	bool CreatePhysicsBody(std::string name, const Vec3& position, const Vec3& collisionSize, const Vec3& collisionOffset = {}) {
@@ -45,6 +52,14 @@ public:
 		if (it == bodies.end()) return nullptr;
 
 		return &it->second;
+	}
+
+	Vec3 GetPosition(std::string name) const {
+		return GetPhysicsBodyConst(name).position;
+	}
+
+	CollisionBox GetCollisionBox(std::string name) const {
+		return GetPhysicsBodyConst(name).collisionBox;
 	}
 
 	bool AABB(const WorldBox& a, const WorldBox& b) const {

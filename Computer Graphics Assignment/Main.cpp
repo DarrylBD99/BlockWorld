@@ -171,6 +171,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		Matrix rotationX = Matrix::RotateX(-pitch);
 		Matrix rotationY = Matrix::RotateY(yaw);
 
+		if (win.MousePressed(0)) { // Left Click: Break Blocks
+			chunkGenerator.BreakBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection());
+		}
+
 		Vec3 velocity;
 		if (win.IsKeyPressed('W')) velocity.z += 1.0f;
 		if (win.IsKeyPressed('S')) velocity.z -= 1.0f;
@@ -183,7 +187,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		gravityCount = std::max(gravityCount, maxFall);
 
 		bool falling = gravityCount <= 0.0f;
-		bool grounded = falling && chunkGenerator.IsColliding(&physicsEngine, player.worldPosition, playerPhysicsBody, Vec3(0.0f, gravityCount * dt, 0.0f));
+		bool grounded = falling && chunkGenerator.IsColliding(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, Vec3(0.0f, gravityCount * dt, 0.0f));
 
 		if (grounded) {
 			gravityCount = 0.0f;
@@ -198,17 +202,14 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		velocity.y = gravityCount * dt;
 
-		chunkGenerator.UpdateCollision(&physicsEngine, player.worldPosition, playerPhysicsBody, velocity);
+		chunkGenerator.UpdateCollision(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, velocity);
 
 		// Makes sure that player doesn't fall face in the earth when chunk has not loaded
-		if (chunkGenerator.GetChunk(chunkGenerator.GetChunkCoord(player.worldPosition)) != nullptr) {
+		if (chunkGenerator.GetChunk(chunkGenerator.GetChunkCoord(player.GetWorldPosition())) != nullptr) {
 			player.AddVelocity(&physicsEngine, velocity);
 		}
 
-		player.lookingDirection = (rotationY * rotationX).MulVec(forward);
-
-		player.UpdateChunkPos(Chunk::CHUNK_SIZE);
-
+		player.SetLookingDirection((rotationY * rotationX).MulVec(forward));
 
 		pitch = std::clamp(pitch, -1.5f, 1.5f);
 

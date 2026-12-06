@@ -3,44 +3,51 @@
 #include "Boiler/Physics.hpp"
 
 #include <string>
-#include <utility>
 
 class Player {
 private:
 	bool definedChunkPos = false;
-	int chunkPosX, chunkPosZ;
 
 	std::string physicsBodyName = "PLAYER";
 
-
-public:
 	Vec3 worldPosition;
 	Vec3 lookingDirection;
 
-	static constexpr float MOVE_SPEED = 10.0f;
 	inline static const Vec3 cameraOffset = Vec3(-0.5f, 1.5f, -0.5f);
 
-	std::pair<int, int> GetPlayerChunkCoord() const {
-		return { chunkPosX, chunkPosZ };
+public:
+
+	static constexpr float MOVE_SPEED = 10.0f;
+
+	Vec3 GetCameraPos() const {
+		return worldPosition + cameraOffset;
 	}
 
-	Vec3 GetPlayerChunkPos(const unsigned int chunkSize) const {
-		Vec3 chunkPos = worldPosition;
-		chunkPos.x -= chunkPosX * (int)chunkSize;
-		chunkPos.z -= chunkPosZ * (int)chunkSize;
+	Vec3 GetLookingDirection() const {
+		return lookingDirection;
+	}
 
-		return chunkPos;
+	void SetLookingDirection(const Vec3& lookingDirection_) {
+		lookingDirection = lookingDirection_;
+	}
+
+	Vec3 GetWorldPosition() const {
+		return worldPosition;
 	}
 
 	void AddVelocity(PhysicsEngine* physicsEngine, Vec3& velocity) {
 		PhysicsBody* physicsBody = physicsEngine->GetPhysicsBody(physicsBodyName);		
 		
 		physicsBody->position += velocity;
-		worldPosition = physicsBody->position;
+		UpdateWorldPosition(physicsEngine);
+	}
+
+	void UpdateWorldPosition(PhysicsEngine* physicsEngine) {
+		worldPosition = physicsEngine->GetPosition(physicsBodyName);
 	}
 
 	Matrix GetViewMatrix() {
-		Vec3 cameraPos = worldPosition + cameraOffset;
+		Vec3 cameraPos = GetCameraPos();
 
 		return Matrix::LookatMatrix(cameraPos, cameraPos + lookingDirection, Vec3(0, 1, 0));
 	}
@@ -49,14 +56,8 @@ public:
 		return physicsEngine->GetPhysicsBody(physicsBodyName);
 	}
 
-	void UpdateChunkPos(const unsigned int chunkSize) {
-		chunkPosX = std::floor(worldPosition.x / chunkSize);
-		chunkPosZ = std::floor(worldPosition.z / chunkSize);
-	}
-
 	void Init(const Vec3& position, PhysicsEngine* physicsEngine, const unsigned int chunkSize) {
 		worldPosition = position;
-		UpdateChunkPos(chunkSize);
 
 		physicsEngine->CreatePhysicsBody(physicsBodyName, position, Vec3(0.6f, 2.0f, 0.6f), Vec3(-0.2f, 0.0f, -0.2f));
 	}
