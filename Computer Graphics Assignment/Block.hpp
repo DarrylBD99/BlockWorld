@@ -25,23 +25,36 @@ struct Face {
 
 class Block {
 private:
-	static inline const std::unordered_map<BlockType, bool> blockSolidState = {
-		{ BlockType::Air , false },
-		{ BlockType::Temp , true },
-		{ BlockType::Dirt , true },
-		{ BlockType::Grass , true },
+	static constexpr bool blockSolidState[] = {
+		false,
+		true,
+		true,
+		true,
 	};
 
-	static inline const std::unordered_map<BlockType, std::vector<uint8_t>> blockTextures = {
-		{ BlockType::Temp , { 0, 0, 0, 0, 0, 0 } },
-		{ BlockType::Dirt , { 1, 1, 1, 1, 1, 1 } },
-		{ BlockType::Grass , { 2, 2, 2, 2, 3, 1 } },
+	static constexpr uint8_t blockTextures[][6] = {
+		{ 0, 0, 0, 0, 0, 0 },
+		{ 0, 0, 0, 0, 0, 0 },
+		{ 1, 1, 1, 1, 1, 1 },
+		{ 2, 2, 2, 2, 3, 1 },
 	};
 
-	static inline const std::unordered_map<BlockType, BlockModel> blockModel = {
-		{ BlockType::Temp , BlockModel::Cube },
-		{ BlockType::Dirt , BlockModel::Cube },
-		{ BlockType::Grass , BlockModel::Cube },
+	static constexpr uint8_t blockTextureCount[] = {
+		6,
+		6,
+		6,
+		6,
+	};
+
+	static constexpr BlockModel blockModel[] = {
+		BlockModel::Cube,
+		BlockModel::Cube,
+		BlockModel::Cube,
+		BlockModel::Cube
+	};
+
+	static inline std::unordered_map<BlockModel, std::vector<CollisionBox>> collisionBoxes = {
+		{ BlockModel::Cube, std::vector<CollisionBox>{ { Vec3(1.0f), Vec3(0.0f) } }},
 	};
 
 	BlockType type;
@@ -63,10 +76,6 @@ public:
 		{ Vec3(0,-1, 0), Vec3(0, 0, 1) }   // bottom
 	};
 
-	static inline std::unordered_map<BlockModel, std::vector<CollisionBox>> collisionBoxes = {
-		{ BlockModel::Cube, std::vector<CollisionBox>{ { Vec3(1.0f), Vec3(0.0f) } }},
-	};
-
 
 	void Init(BlockType type_) {
 		type = type_;
@@ -82,20 +91,14 @@ public:
 	}
 
 	unsigned int GetTexture(unsigned int faceIndex) const {
-		auto it = blockTextures.find(type);
-		if (it == blockTextures.end()) return 0;
-
-		if (faceIndex >= it->second.size())
-			return it->second[0];
+		if (faceIndex >= blockTextureCount[type])
+			return blockTextures[type][0];
 		
-		return it->second[faceIndex];
+		return blockTextures[type][faceIndex];
 	}
 
 	bool IsSolid() const {
-		auto it = blockSolidState.find(type);
-		if (it == blockSolidState.end()) return false;
-
-		return it->second;
+		return blockSolidState[type];
 	}
 
 	BlockType GetType() const {
@@ -103,10 +106,7 @@ public:
 	}
 
 	BlockModel GetModel() const {
-		auto it = blockModel.find(type);
-		if (it == blockModel.end()) return BlockModel::Cube;
-
-		return it->second;
+		return blockModel[type];
 	}
 
 	Block() {
