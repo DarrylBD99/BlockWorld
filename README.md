@@ -25,7 +25,7 @@
 	- [x] Create Physics Body
 	- [x] Only detect world collision based on chunk position
 	- [x] Add Gravity
-	- [ ] Entity to Entity Collision
+	- [ ] ~~Entity to Entity Collision~~ (It will lag a lot if using brute force, which is the only method I know)
 - [ ] Player
 	- [x] Movement
 	- [x] Break Block
