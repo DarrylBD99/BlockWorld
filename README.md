@@ -15,6 +15,7 @@
 	- [x] Generate Terrain Based on Perlin Noise
 	- [x] Remove Faces not visible
 	- [x] Multithreading
+	- [ ] Chunk Unloading
 - [ ] Blocks
 	- [x] Solid Blocks
 	- [ ] Transparent Blocks (Glass)
