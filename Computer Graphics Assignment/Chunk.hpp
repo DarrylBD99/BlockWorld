@@ -422,12 +422,24 @@ public:
 		Chunk* chunk = GetChunk(chunkCoord);
 		if (chunk == nullptr) return false;
 
+		OutputDebugStringA(
+			(chunk->GetName() + "\n").c_str()
+		);
+		for (int i = 0; i < 4; i++) {
+			if (chunk->neighbors[i] != nullptr) {
+				OutputDebugStringA(
+					(chunk->neighbors[i]->GetName() + "\n").c_str()
+				);
+			}
+		}
+
 		Vec3 chunkPos = GetChunkPos(worldPosition, chunkCoord);
+		chunkPos.Floor();
 
 		if (chunk->BreakBlockAtChunkPos(chunkPos)) {
 			chunk->UpdateMeshData(meshManager, core);
 			
-			if (!(chunkPos.x == 0 || chunkPos.z == 0 || chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1 || chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1))
+			if (!(chunkPos.x <= 0 || chunkPos.z <= 0 || chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1 || chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1))
 				return true;
 			
 			unsigned int neighborIndex = 0;

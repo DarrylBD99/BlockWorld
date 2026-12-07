@@ -91,7 +91,7 @@ public:
 	}
 
 	unsigned int GetBoneSize() const {
-		return skeleton.bones.size();
+		return (unsigned int)skeleton.bones.size();
 	}
 
 	void CalcFrame(std::string name, float t, int& frame, float& interpolationFact) {
@@ -105,7 +105,7 @@ public:
 	}
 
 	void CalcFinalTransforms(Matrix* matrices) {
-		for (int i = 0; i < GetBoneSize(); i++) {
+		for (unsigned int i = 0; i < GetBoneSize(); i++) {
 			matrices[i] = matrices[i] * skeleton.bones[i].offset * skeleton.globalInverse;
 		}
 	}
@@ -156,7 +156,7 @@ public:
 		int frame = 0;
 		float interpolationFact = 0;
 		animation->CalcFrame(name, t, frame, interpolationFact);
-		for (int i = 0; i < animation->GetBoneSize(); i++) {
+		for (unsigned int i = 0; i < animation->GetBoneSize(); i++) {
 			matrices[i] = animation->InterpolateBoneToGlobal(name, matrices, frame, interpolationFact, i);
 		}
 		animation->CalcFinalTransforms(matrices);

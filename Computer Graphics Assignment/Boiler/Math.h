@@ -82,6 +82,12 @@ class Vec3 {
             return std::max({x, y, z});
         }
 
+        void Floor() {
+            x = std::floor(x);
+            y = std::floor(y);
+            z = std::floor(z);
+        }
+
         std::string ToString() const {
             return "{" + std::to_string(x) + ", " + std::to_string(y) + ", " + std::to_string(z) + "}";
         }
