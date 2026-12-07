@@ -28,6 +28,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Block.hpp" />
+    <ClInclude Include="Boiler\Animation.hpp" />
     <ClInclude Include="Boiler\ConstantBuffer.hpp" />
     <ClInclude Include="Boiler\Core.hpp" />
     <ClInclude Include="Boiler\db_perlin.hpp" />
@@ -45,34 +46,17 @@
     <ClInclude Include="Player.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Models\acacia_003.gem" />
-    <None Include="Models\TRex.gem" />
-  </ItemGroup>
-  <ItemGroup>
     <Image Include="BlockTextures\Dirt.png" />
     <Image Include="BlockTextures\GrassSide.png" />
     <Image Include="BlockTextures\GrassTop.png" />
     <Image Include="BlockTextures\Temp.png" />
-    <Image Include="Models\Textures\T-rex_Base_Color_alb.png" />
-    <Image Include="Models\Textures\T-rex_Base_Color_nh.png" />
-    <Image Include="Models\Textures\T-rex_Base_Color_rmax.png" />
-    <Image Include="Models\Textures\Textures1_alb.png" />
-    <Image Include="Models\Textures\Textures1_nh.png" />
-    <Image Include="Models\Textures\Textures1_rmax.png" />
+    <Image Include="Models\Textures\T_Animalstextures_alb.png" />
+    <Image Include="Models\Textures\T_Animalstextures_nh.png" />
+    <Image Include="Models\Textures\T_Animalstextures_rmax.png" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Shader\Pixel.hlsl">
-      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">PSMain</EntryPointName>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
-      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">PSMain</EntryPointName>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
-      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">PSMain</EntryPointName>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">PSMain</EntryPointName>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <FileType>Document</FileType>
-    </None>
-    <None Include="Shader\Vertex.hlsl">
+    <None Include="Models\Pig.gem" />
+    <None Include="Shader\Static.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Vertex</ShaderType>
@@ -81,6 +65,11 @@
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">VSMain</EntryPointName>
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VSMain</EntryPointName>
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VSMain</EntryPointName>
+      <FileType>Document</FileType>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Shader\Animated.hlsl">
       <FileType>Document</FileType>
     </None>
   </ItemGroup>

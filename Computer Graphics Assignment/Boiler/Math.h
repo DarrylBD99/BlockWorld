@@ -292,6 +292,15 @@ class Matrix {
 
             return translate;
         }
+        static Matrix Translate(const Vec3& v) {
+            Matrix translate;
+
+            translate.a[0][3] = v.x;
+            translate.a[1][3] = v.y;
+            translate.a[2][3] = v.z;
+
+            return translate;
+        }
 
         static Matrix RotateX(float angle) {
             float cos = cosf(angle);
@@ -352,6 +361,16 @@ class Matrix {
             scale.a[1][1] = y;
             scale.a[2][2] = z;
             
+            return scale;
+        }
+
+        static Matrix Scale(const Vec3& v) {
+            Matrix scale;
+
+            scale.a[0][0] = v.x;
+            scale.a[1][1] = v.y;
+            scale.a[2][2] = v.z;
+
             return scale;
         }
 
@@ -733,16 +752,26 @@ inline float Dot(const Quaternion& a, const Quaternion& b) {
 }
 
 inline Quaternion Slerp(Quaternion from, Quaternion to, float time) {
-    float dotProduct = Dot(from, to);
-    if (dotProduct < 0.0f) {
-        to = to * -1.0f;
-        dotProduct = -dotProduct;
-    }
-    
-    float angle = acosf(dotProduct);
-    float sin = sinf(angle);
+    from = from.Normalize();
+    to = to.Normalize();
 
-    return from * (sinf(angle * (1 - time)) / sin) + to * (sinf(angle * time) / sin);
+    float dotProduct = Dot(from, to);
+    dotProduct = std::clamp(dotProduct, -1.0f, 1.0f);
+
+    if (dotProduct < 0.0f) {
+        to *= -1.0f;
+        dotProduct *= -1.0f;
+    }
+
+    if (dotProduct > 0.999f) {
+        return (from * (1.0f - time) + to * time).Normalize();
+    }
+
+    float theta = acosf(dotProduct);
+    float weight1 = sinf(theta * (1.0f - time)) / sinf(theta);
+    float weight2 = sinf(theta * time) / sinf(theta);
+
+    return (from * weight1 + to * weight2).Normalize();
 }
 
 class Color {

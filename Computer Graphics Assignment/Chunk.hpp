@@ -491,7 +491,7 @@ public:
 	}
 
 	void DrawChunks(Core* core, Renderer* renderer, MeshManager* meshManager, const Matrix& viewProjection) {
-		const unsigned int chunkCount = processedChunks.size();
+		const unsigned int chunkCount = (unsigned int)processedChunks.size();
 		std::vector<GameObject> chunkGameObjects;
 		chunkGameObjects.reserve(chunkCount);
 
@@ -499,6 +499,6 @@ public:
 			chunkGameObjects.push_back(chunks.at(pair.second).GetGameObject());
 		}
 		
-		renderer->Draw(core, meshManager, chunkGameObjects, viewProjection);
+		renderer->DrawStatic(core, meshManager, chunkGameObjects, viewProjection);
 	}
 };

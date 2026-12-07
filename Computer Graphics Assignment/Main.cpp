@@ -3,6 +3,7 @@
 #include "Boiler/Mesh.hpp"
 #include "Boiler/Renderer.hpp"
 #include "Boiler/GEMLoader.h"
+#include "Boiler/Animation.hpp"
 
 #include "Chunk.hpp"
 #include "Player.hpp"
@@ -52,28 +53,72 @@ public:
 	}
 };
 
-void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames) {
+void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEMLoader::GEMAnimation& gemAnimation, std::vector<AnimatedVertex>& vertices, std::vector<unsigned int>& indices, AnimationInstance& animationInstance, std::vector <std::string>& textureFilenames) {
 	for (GEMLoader::GEMMesh mesh : meshes) {
 		unsigned int indexBase = (unsigned int)vertices.size();
 
-		if (mesh.isAnimated()) {
-			for (GEMLoader::GEMAnimatedVertex animatedVertex : mesh.verticesAnimated) {
-				Vertex vertex;
-				memcpy(&vertex, &animatedVertex, sizeof(Vertex));
-				vertex.textureIndex = 0;
-				
-				vertices.push_back(vertex);
-			}
+		for (GEMLoader::GEMAnimatedVertex animatedVertex : mesh.verticesAnimated) {
+			AnimatedVertex vertex;
+			memcpy(&vertex, &animatedVertex, sizeof(animatedVertex));
+			vertex.textureIndex = 0;
+
+			vertices.push_back(vertex);
 		}
-		else {
-			for (GEMLoader::GEMStaticVertex staticVertex : mesh.verticesStatic) {
-				Vertex vertex;
-				memcpy(&vertex, &staticVertex, sizeof(Vertex));
-				vertex.textureIndex = 0;
 
-				vertices.push_back(vertex);
+		for (unsigned int index : mesh.indices) {
+			indices.push_back(indexBase + index);
+		}
 
+		textureFilenames.push_back(mesh.material.find("albedo").getValue());
+	}
+
+	animationInstance.Init();
+	Animation* animation = animationInstance.GetAnimation();
+
+	for (GEMLoader::GEMBone gemBone : gemAnimation.bones){
+		Bone bone;
+		bone.name = gemBone.name;
+		memcpy(&bone.offset, &gemBone.offset, 16 * sizeof(float));
+		bone.parentIndex = gemBone.parentIndex;
+		animation->AddBone(bone);
+	}
+
+	for (GEMLoader::GEMAnimationSequence animSequence : gemAnimation.animations) {
+		std::string name = animSequence.name;
+		AnimationSequence aseq;
+		aseq.SetTicksPerSecond(animSequence.ticksPerSecond);
+
+		for (GEMLoader::GEMAnimationFrame& gemFrame : animSequence.frames) {
+			AnimationFrame animationFrame;
+			for (int index = 0; index < gemFrame.positions.size(); index++) {
+				Vec3 p;
+				Quaternion q;
+				Vec3 s;
+				memcpy(&p, &gemFrame.positions[index], sizeof(Vec3));
+				animationFrame.positions.push_back(p);
+				memcpy(&q, &gemFrame.rotations[index], sizeof(Quaternion));
+				animationFrame.rotations.push_back(q);
+				memcpy(&s, &gemFrame.scales[index], sizeof(Vec3));
+				animationFrame.scales.push_back(s);
 			}
+			aseq.AddFrame(animationFrame);
+		}
+
+		animation->AddAnimationSequence(name, aseq);
+	}
+}
+
+void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames) {
+	for (GEMLoader::GEMMesh mesh : meshes) {
+		unsigned int indexBase = (unsigned int)vertices.size();
+		
+		for (GEMLoader::GEMStaticVertex staticVertex : mesh.verticesStatic) {
+			Vertex vertex;
+			memcpy(&vertex, &staticVertex, sizeof(staticVertex));
+			vertex.textureIndex = 0;
+
+			vertices.push_back(vertex);
+
 		}
 
 		for (unsigned int index : mesh.indices) {
@@ -85,7 +130,7 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Verte
 }
 
 float mouseSensitivity = 0.002f;
-float dt;
+float deltaTime;
 
 int width, height;
 
@@ -119,29 +164,22 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	renderer.Init(&core);
 
-	// Trex
-	std::vector<GEMLoader::GEMMesh> trexMeshes;
-	modelLoader.load("Models/TRex.gem", trexMeshes);
-	std::vector<Vertex> trexVertices;
-	std::vector<unsigned int> trexIndices;
-	std::vector <std::string> trexTextures;
-	GetMeshData(trexMeshes, trexVertices, trexIndices, trexTextures);
-	Mesh* trex = meshManager.Add(&core, "TREX", trexVertices, trexIndices);
-	renderer.LoadTextures(&core, trexTextures);
+	// Pig
+	std::vector<GEMLoader::GEMMesh> pigMeshes;
+	GEMLoader::GEMAnimation pigAnimationGEM;
+	modelLoader.load("Models/Pig.gem", pigMeshes, pigAnimationGEM);
+	std::vector<AnimatedVertex> pigVertices;
+	std::vector<unsigned int> pigIndices;
+	AnimationInstance pigAnimation;
+	std::vector <std::string> pigTextures;
 
-	// Acacia
-	std::vector<GEMLoader::GEMMesh> acaciaMeshes;
-	modelLoader.load("Models/acacia_003.gem", acaciaMeshes);
-	std::vector<Vertex> acaciaVertices;
-	std::vector<unsigned int> acaciaIndices;
-	std::vector <std::string> acaciaTextures;
-	GetMeshData(acaciaMeshes, acaciaVertices, acaciaIndices, acaciaTextures);
-	Mesh* acacia = meshManager.Add(&core, "ACACIA", acaciaVertices, acaciaIndices);
-	renderer.LoadTextures(&core, acaciaTextures);
+	GetMeshData(pigMeshes, pigAnimationGEM, pigVertices, pigIndices, pigAnimation, pigTextures);
 
-	std::vector<GameObject> objects = {
-		{ "TREX", Vec3(0, 4, 0), 0.01f, trexTextures },
-		{ "ACACIA", Vec3(-5, 0, 0), 0.02f, acaciaTextures },
+	Mesh* pig = meshManager.Add(&core, "PIG", pigVertices, pigIndices);
+	renderer.LoadTextures(&core, pigTextures);
+	
+	std::vector<AnimatedGameObject> animatedObjects = {
+		//{ "PIG", Vec3(0, (float)Chunk::GetSurfaceHeight(0, 0), 0), 0.01f, pigTextures, pigAnimation, "run forward"},
 	};
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
@@ -163,7 +201,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		if (win.IsKeyPressed(VK_ESCAPE)) break;
 
-		dt = timer.dt();
+		deltaTime = timer.dt();
 
 		yaw += win.GetMouseDeltaX() * mouseSensitivity;
 		pitch -= win.GetMouseDeltaY() * mouseSensitivity;
@@ -181,13 +219,13 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		if (win.IsKeyPressed('A')) velocity.x -= 1.0f;
 		if (win.IsKeyPressed('D')) velocity.x += 1.0f;
 
-		velocity = rotationY.MulVec(velocity.Normalize()) * Player::MOVE_SPEED * dt;
+		velocity = rotationY.MulVec(velocity.Normalize()) * Player::MOVE_SPEED * deltaTime;
 
-		gravityCount += gravity * dt;
+		gravityCount += gravity * deltaTime;
 		gravityCount = std::max(gravityCount, maxFall);
 
 		bool falling = gravityCount <= 0.0f;
-		bool grounded = falling && chunkGenerator.IsColliding(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, Vec3(0.0f, gravityCount * dt, 0.0f));
+		bool grounded = falling && chunkGenerator.IsColliding(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, Vec3(0.0f, gravityCount * deltaTime, 0.0f));
 
 		if (grounded) {
 			gravityCount = 0.0f;
@@ -200,7 +238,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		//	gravityCount *= fallMultiplier;
 		//}
 
-		velocity.y = gravityCount * dt;
+		velocity.y = gravityCount * deltaTime;
 
 		chunkGenerator.UpdateCollision(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, velocity);
 
@@ -220,7 +258,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		core.BeginFrame();
 
-		renderer.Draw(&core, &meshManager, objects, viewProjection);
+		renderer.DrawAnimated(&core, &meshManager, animatedObjects, viewProjection, deltaTime);
 		chunkGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
 
 		core.FinishFrame();

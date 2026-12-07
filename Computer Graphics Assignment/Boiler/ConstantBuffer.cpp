@@ -51,7 +51,10 @@ void ConstantBuffer::Init(Core* core, ID3DBlob* shader, unsigned int sizeInBytes
 }
 
 void ConstantBuffer::Update(const std::string& name, const void* data) {
-	ConstantBufferVariable cbVariable = constantBufferData[name];
+	auto it = constantBufferData.find(name);
+	if (it == constantBufferData.end()) return;
+
+	ConstantBufferVariable cbVariable = it->second;
 	unsigned int offset = offsetIndex * cbSizeInBytes;
 	memcpy(&buffer[offset + cbVariable.offset], data, cbVariable.size);
 }

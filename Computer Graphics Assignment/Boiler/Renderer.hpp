@@ -29,34 +29,69 @@ public:
 	ShaderManager& GetShaders() { return shaders; }
 
 	void Init(Core* core) {
-		shaders.Load(core, "Static", "Shader/Vertex.hlsl", "Shader/Pixel.hlsl");
-		psos.CreatePSO(core, "Static", shaders.GetVS("Static"), shaders.GetPS("Static"), Mesh::GetInputLayout());
+		shaders.Load(core, "Static", "Shader/Static.hlsl", "Shader/Static.hlsl");
+		psos.CreatePSO(core, "Static", shaders.GetVS("Static"), shaders.GetPS("Static"), Mesh::GetInputLayoutStatic());
+
+		shaders.Load(core, "Animated", "Shader/Animated.hlsl", "Shader/Animated.hlsl");
+		psos.CreatePSO(core, "Animated", shaders.GetVS("Animated"), shaders.GetPS("Animated"), Mesh::GetInputLayoutAnimated());
 	}
 
 	void Update(const std::string& var, const void* data) {
 		shaders.Update("Static", var, data);
+		shaders.Update("Animated", var, data);
 	}
 
 	void LoadTextures(Core* core, const std::vector<std::string>& textureFilenames) {
 		textures.LoadTextures(core, textureFilenames);
 	}
 
-	void Draw(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
+	void UpdateWVP(const Matrix& world, const Matrix& viewProjection) {
+		Update("World", &world);
+		Update("ViewProjection", &viewProjection);
+	}
+
+	void UpdateLighting() {
+		Update("lightDirection", &lightDirection);
+		Update("ambientLight", &ambientLight);
+		Update("lightColour", &lightColour);
+	}
+
+	void UpdateAnimation(AnimatedGameObject& gameObject, const float& deltaTime) {
+		gameObject.animationInstance.Update(gameObject.currentAnimation, deltaTime);
+		Update("Bones", gameObject.animationInstance.matrices);
+	}
+
+	void DrawStatic(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
 		core->BeginRenderPass();
 		psos.Bind(core, "Static");
 
 		for (unsigned int i = 0; i < objects.size(); i++) {
-			// Camera View
-			Matrix world = objects[i].World();
-			Update("World", &world);
-			Update("ViewProjection", &viewProjection);
-
-			// Lighting
-			Update("lightDirection", &lightDirection);
-			Update("ambientLight", &ambientLight);
-			Update("lightColour", &lightColour);
+			UpdateWVP(objects[i].World(), viewProjection);
+			UpdateLighting();
 
 			shaders.Apply(core, "Static");
+
+			for (const std::string& textureFilename : objects[i].textureFilenames) {
+				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
+			}
+
+			Mesh* mesh = meshManager->Get(objects[i].meshName);
+
+			if (mesh == nullptr) continue;
+			mesh->Draw(core);
+		}
+	}
+
+	void DrawAnimated(Core* core, MeshManager* meshManager, const std::span<AnimatedGameObject> objects, const Matrix& viewProjection, const float& deltaTime) {
+		core->BeginRenderPass();
+		psos.Bind(core, "Animated");
+
+		for (unsigned int i = 0; i < objects.size(); i++) {
+			UpdateWVP(objects[i].World(), viewProjection);
+			UpdateLighting();
+			UpdateAnimation(objects[i], deltaTime);
+
+			shaders.Apply(core, "Animated");
 
 			for (const std::string& textureFilename : objects[i].textureFilenames) {
 				shaders.UpdateTexturePS(core, textures.Find(textureFilename));

@@ -20,7 +20,7 @@ void Mesh::CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data
 	core->UploadResource(buffer, data, sizeInBytes, finalState);
 }
 
-D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayout() {
+D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayoutStatic() {
 	static const D3D12_INPUT_ELEMENT_DESC inputLayout[5] = {
 		{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0},
 		{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
@@ -30,6 +30,20 @@ D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayout() {
 	};
 
 	return { inputLayout, 5 };
+}
+
+D3D12_INPUT_LAYOUT_DESC Mesh::GetInputLayoutAnimated() {
+	static const D3D12_INPUT_ELEMENT_DESC inputLayout[7] = {
+		{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0},
+		{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "BONEIDS" , 0, DXGI_FORMAT_R32G32B32A32_UINT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "BONEWEIGHTS" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+		{ "TEXINDEX", 0, DXGI_FORMAT_R32_UINT, 0, offsetof(AnimatedVertex, textureIndex), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}
+	};
+
+	return { inputLayout, 7 };
 }
 
 Vertex Mesh::AddVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, const float u, const float v, const unsigned int textureIndex) {
@@ -115,7 +129,7 @@ void Mesh::Init(Core* core, const void* vertices, const int vertexSizeInBytes, c
 
 	CreateGPUBuffer(vertexBuffer, core, vertices, vbSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
 	vbView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
-	vbView.StrideInBytes = sizeof(Vertex);
+	vbView.StrideInBytes = vertexSizeInBytes;
 	vbView.SizeInBytes = vbSize;
 
 	CreateGPUBuffer(indexBuffer, core, indices, ibSize, D3D12_RESOURCE_STATE_INDEX_BUFFER);
@@ -128,6 +142,12 @@ void Mesh::Init(Core* core, const std::vector<Vertex>& vertices, const std::vect
 	if (vertices.size() == 0 || indices.size() == 0) return;
 	
 	Init(core, &vertices[0], sizeof(Vertex), unsigned int(vertices.size()), &indices[0], unsigned int(indices.size()));
+}
+
+void Mesh::Init(Core* core, std::vector<AnimatedVertex> vertices, std::vector <unsigned int> indices) {
+	if (vertices.size() == 0 || indices.size() == 0) return;
+
+	Init(core, &vertices[0], sizeof(AnimatedVertex), unsigned int(vertices.size()), &indices[0], unsigned int(indices.size()));
 }
 
 void Mesh::Draw(Core* core) const {
@@ -144,6 +164,13 @@ void Mesh::Draw(Core* core) const {
 //}
 
 Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
+	Mesh& m = meshes[name];
+	m.Init(core, vertices, indices);
+
+	return &m;
+}
+
+Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<AnimatedVertex>& vertices, const std::vector<unsigned int>& indices) {
 	Mesh& m = meshes[name];
 	m.Init(core, vertices, indices);
 

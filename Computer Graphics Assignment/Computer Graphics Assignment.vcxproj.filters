@@ -68,9 +68,6 @@
     <ClInclude Include="Boiler\ConstantBuffer.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
-    <ClInclude Include="Boiler\Mesh.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Boiler\GEMLoader.h">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
@@ -101,40 +98,25 @@
     <ClInclude Include="Boiler\Physics.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+    <ClInclude Include="Boiler\Mesh.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\Animation.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="Models\acacia_003.gem">
-      <Filter>Resource Files\Models</Filter>
-    </None>
-    <None Include="Models\TRex.gem">
-      <Filter>Resource Files\Models</Filter>
-    </None>
-    <None Include="Shader\Vertex.hlsl">
+    <None Include="Shader\Static.hlsl">
       <Filter>Source Files\Shader</Filter>
     </None>
-    <None Include="Shader\Pixel.hlsl">
+    <None Include="Models\Pig.gem">
+      <Filter>Resource Files\Models</Filter>
+    </None>
+    <None Include="Shader\Animated.hlsl">
       <Filter>Source Files\Shader</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="Models\Textures\Textures1_alb.png">
-      <Filter>Resource Files\Models\Textures</Filter>
-    </Image>
-    <Image Include="Models\Textures\Textures1_nh.png">
-      <Filter>Resource Files\Models\Textures</Filter>
-    </Image>
-    <Image Include="Models\Textures\Textures1_rmax.png">
-      <Filter>Resource Files\Models\Textures</Filter>
-    </Image>
-    <Image Include="Models\Textures\T-rex_Base_Color_alb.png">
-      <Filter>Resource Files\Models\Textures</Filter>
-    </Image>
-    <Image Include="Models\Textures\T-rex_Base_Color_nh.png">
-      <Filter>Resource Files\Models\Textures</Filter>
-    </Image>
-    <Image Include="Models\Textures\T-rex_Base_Color_rmax.png">
-      <Filter>Resource Files\Models\Textures</Filter>
-    </Image>
     <Image Include="BlockTextures\Temp.png">
       <Filter>Resource Files\BlockTextures</Filter>
     </Image>
@@ -146,6 +128,15 @@
     </Image>
     <Image Include="BlockTextures\GrassTop.png">
       <Filter>Resource Files\BlockTextures</Filter>
+    </Image>
+    <Image Include="Models\Textures\T_Animalstextures_alb.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\T_Animalstextures_nh.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\T_Animalstextures_rmax.png">
+      <Filter>Resource Files\Models\Textures</Filter>
     </Image>
   </ItemGroup>
 </Project>

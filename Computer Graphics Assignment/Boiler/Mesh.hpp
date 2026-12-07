@@ -2,6 +2,7 @@
 
 #include "Math.h"
 #include "Core.hpp"
+#include "Animation.hpp"
 
 #include <d3d12.h>
 #include <unordered_map>
@@ -11,6 +12,17 @@ struct Vertex {
 	Vec3 normal;
 	Vec4 tangent;
 	float u, v;
+
+	unsigned int textureIndex = 0;
+};
+
+struct AnimatedVertex {
+	Vec3 position;
+	Vec3 normal;
+	Vec4 tangent;
+	float u, v;
+	unsigned int bonesIDs[4];
+	float boneWeights[4];
 
 	unsigned int textureIndex = 0;
 };
@@ -28,7 +40,8 @@ private:
 	static void CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
 	
 public:
-	static D3D12_INPUT_LAYOUT_DESC GetInputLayout();
+	static D3D12_INPUT_LAYOUT_DESC GetInputLayoutStatic();
+	static D3D12_INPUT_LAYOUT_DESC GetInputLayoutAnimated();
 	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, const float u, const float v, const unsigned int textureIndex = 0);
 	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec3& tangent, const float u, const float v, const unsigned int textureIndex = 0);
 
@@ -40,7 +53,8 @@ public:
 
 	void Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices);
 	void Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
-	
+	void Init(Core* core, std::vector<AnimatedVertex> vertices, std::vector <unsigned int> indices);
+
 	void Draw(Core* core) const;
 };
 
@@ -65,6 +79,7 @@ private:
 public:
 	//Mesh* CreateCube(Core* core);
 	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+	Mesh* Add(Core* core, const std::string& name, const std::vector<AnimatedVertex>& vertices, const std::vector<unsigned int>& indices);
 	void AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 
 	bool HasDeferred(const std::string& name) const {
@@ -88,6 +103,22 @@ struct GameObject {
 
 	std::vector<std::string> textureFilenames;
 	
+	Matrix World() const {
+		return Matrix::Translate(position.x, position.y, position.z) * Matrix::Scale(scale);
+	}
+};
+
+struct AnimatedGameObject {
+	const std::string meshName;
+	Vec3 position;
+	float scale = 1.0f;
+
+	std::vector<std::string> textureFilenames;
+
+	AnimationInstance animationInstance;
+
+	std::string currentAnimation;
+
 	Matrix World() const {
 		return Matrix::Translate(position.x, position.y, position.z) * Matrix::Scale(scale);
 	}
