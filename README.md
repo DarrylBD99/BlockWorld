@@ -6,7 +6,7 @@
 | :----------: | :-------------------: |
 |   W A S D    |       Movement        |
 |    Space     |         Jump          |
-|  Left Click  |      Break Block      |
+|  Left Click  | Break Block / Hit Pig |
 | Right Click  |      Place Block      |
 | Scroll Wheel | Select Different Item |
 ## Todo
@@ -15,7 +15,8 @@
 	- [x] Generate Terrain Based on Perlin Noise
 	- [x] Remove Faces not visible
 	- [x] Multithreading
-	- [ ] Chunk Unloading
+	- [x] Chunk Unloading to Cache
+	- [x] Chunk Unloading to Disk
 - [ ] Blocks
 	- [x] Solid Blocks
 	- [ ] Transparent Blocks (Glass)
@@ -25,7 +26,7 @@
 	- [x] Create Physics Body
 	- [x] Only detect world collision based on chunk position
 	- [x] Add Gravity
-	- [ ] ~~Entity to Entity Collision~~ (It will lag a lot if using brute force, which is the only method I know)
+	- [ ] Entity to Entity Collision
 - [ ] Player
 	- [x] Movement
 	- [x] Break Block
@@ -33,7 +34,8 @@
 	- [ ] Inventory
 - [ ] Pigs
 	- [ ] Spawning
-	- [ ] Animation
+	- [x] Animation
+	- [ ] Hit
 - [ ] UI
 	- [ ] Main Menu
 	- [ ] Hotbar
