@@ -157,6 +157,19 @@ void Mesh::Draw(Core* core) const {
 	core->GetCommandList()->DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
 }
 
+
+void Mesh::Release() {
+	if (vertexBuffer) {
+		vertexBuffer->Release();
+		vertexBuffer = nullptr;
+	}
+
+	if (indexBuffer) {
+		indexBuffer->Release();
+		indexBuffer = nullptr;
+	}
+}
+
 //Mesh* MeshManager::CreateCube(Core* core) {
 //	std::vector<Vertex> verts; std::vector<unsigned int> idx;
 //	Mesh::CreateCube(verts, idx);
@@ -196,5 +209,34 @@ void MeshManager::CreateDeferred(Core* core) {
 
 		if (!waited) { core->WaitForCurrentFrame(); waited = true; }
 		Add(core, deferredMesh.name, deferredMesh.vertices, deferredMesh.indices);
+	}
+}
+
+bool MeshManager::Release(const std::string& name) {
+	std::lock_guard<std::mutex> lock(meshMutex);
+	auto it = meshes.find(name);
+	if (it == meshes.end()) return false;
+
+	deferredReleasedMesh.push(name);
+	return true;
+}
+
+bool MeshManager::ReleaseDeferred(const std::string& name) {
+	auto it = meshes.find(name);
+	if (it == meshes.end()) return false;
+
+	it->second.Release();
+	meshes.erase(it);
+	return true;
+}
+
+
+void MeshManager::ReleaseAllDeferred() {
+	for (unsigned int i = 0; i < deferredMeshes.size(); i++) {
+		std::lock_guard<std::mutex> lock(meshMutex);
+		if (deferredReleasedMesh.empty()) return;
+
+		Release(deferredReleasedMesh.front());
+		deferredReleasedMesh.pop();
 	}
 }

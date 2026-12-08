@@ -3,8 +3,6 @@
 #include "Boiler/Physics.hpp"
 
 #include <cstdint>
-
-#include <unordered_map>
 #include <vector>
 
 enum BlockType : uint8_t {
@@ -53,8 +51,8 @@ private:
 		BlockModel::Cube
 	};
 
-	static inline std::unordered_map<BlockModel, std::vector<CollisionBox>> collisionBoxes = {
-		{ BlockModel::Cube, std::vector<CollisionBox>{ { Vec3(1.0f), Vec3(0.0f) } }},
+	static inline const std::vector<CollisionBox> collisionBoxes[] = {
+		{ std::vector<CollisionBox>{ { Vec3(1.0f), Vec3(0.0f) } }},
 	};
 
 	BlockType type;
@@ -84,10 +82,7 @@ public:
 	std::vector<CollisionBox> GetCollisionBoxes() const {
 		if (type == BlockType::Air) return {};
 
-		auto it = collisionBoxes.find(GetModel());
-		if (it == collisionBoxes.end()) return {};
-
-		return it->second;
+		return collisionBoxes[GetModel()];
 	}
 
 	unsigned int GetTexture(unsigned int faceIndex) const {

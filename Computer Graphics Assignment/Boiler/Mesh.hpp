@@ -56,6 +56,8 @@ public:
 	void Init(Core* core, std::vector<AnimatedVertex> vertices, std::vector <unsigned int> indices);
 
 	void Draw(Core* core) const;
+
+	void Release();
 };
 
 #include <queue>
@@ -74,6 +76,9 @@ private:
 
 	std::deque<std::string> deferredMeshNames;
 	std::queue<MeshData> deferredMeshes;
+
+	std::queue<std::string> deferredReleasedMesh;
+
 	std::mutex meshMutex;
 
 public:
@@ -82,18 +87,22 @@ public:
 	Mesh* Add(Core* core, const std::string& name, const std::vector<AnimatedVertex>& vertices, const std::vector<unsigned int>& indices);
 	void AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 
-	bool HasDeferred(const std::string& name) const {
-		return std::find(deferredMeshNames.begin(), deferredMeshNames.end(), name) != deferredMeshNames.end();
-	}
-
-	void CreateDeferred(Core* core);
-
 	Mesh* Get(const std::string& name) {
 		auto it = meshes.find(name);
 		if (it == meshes.end()) return nullptr;
 
 		return &it->second;
 	}
+
+	bool HasDeferred(const std::string& name) const {
+		return std::find(deferredMeshNames.begin(), deferredMeshNames.end(), name) != deferredMeshNames.end();
+	}
+
+	void CreateDeferred(Core* core);
+
+	bool Release(const std::string& name);
+	bool ReleaseDeferred(const std::string& name);
+	void ReleaseAllDeferred();
 };
 
 struct GameObject {

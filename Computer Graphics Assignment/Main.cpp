@@ -254,6 +254,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		Matrix view = player.GetViewMatrix();
 		Matrix viewProjection = projection * view;
 
+		meshManager.ReleaseAllDeferred();
 		meshManager.CreateDeferred(&core);
 
 		core.BeginFrame();

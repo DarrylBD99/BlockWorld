@@ -54,7 +54,7 @@ private:
 
 public:
 	int heapOffset;
-	static constexpr DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	static constexpr DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 
 	void Init(Core* core, const std::vector<std::string>& filenames) {
 		if (filenames.empty()) return;

@@ -18,6 +18,9 @@
 #include <atomic>
 #include <queue>
 
+#include <fstream>
+#include <filesystem>
+
 class Chunk {
 public:
 	static constexpr float NOISE_FREQUENCY = 0.01f;
@@ -42,6 +45,20 @@ private:
 	Vec3 worldPosition;
 
 public:
+	const Block& GetBlockData(unsigned int index) const {
+		return chunkData[index];
+	}
+
+	void InitChunk(int chunkX, int chunkZ, Block* data) {
+		name = "Chunk_" +
+			std::to_string((int)chunkX) + "_" +
+			std::to_string((int)chunkZ);
+
+		worldPosition = Vec3{ (float)chunkX, 0, (float)chunkZ } * CHUNK_SIZE;
+
+		memmove(chunkData, data, sizeof(chunkData));
+	}
+
 	void InitChunk(int chunkX, int chunkZ) {
 		name = "Chunk_" +
 			std::to_string((int)chunkX) + "_" +
@@ -230,6 +247,15 @@ public:
 	Vec3 GetChunkWorldPosition() const {
 		return worldPosition;
 	}
+
+	void UnlinkNeighbors() {
+		for (unsigned int i = 0; i < 4; i++) {
+			if (neighbors[i] == nullptr) continue;
+
+			neighbors[i]->neighbors[i ^ 1] = nullptr;
+			neighbors[i] = nullptr;
+		}
+	}
 };
 
 struct ChunkCoord {
@@ -262,6 +288,9 @@ private:
 	static constexpr unsigned int chunkUnloadDistance = 4;
 	static constexpr unsigned int chunkDiskDistance = 6;
 
+	static constexpr std::string_view chunkDiskFolder = "World/";
+	static constexpr std::string_view chunkDiskFilename = "World/Chunk_{}_{}.bin";
+
 	std::unordered_map<ChunkCoord, Chunk> processedChunks;
 	std::unordered_set<ChunkCoord> cachedChunks;
 	std::unordered_set<ChunkCoord> dirtyChunks;
@@ -278,15 +307,6 @@ private:
 
 public:
 	std::unordered_set<ChunkCoord> activeChunks;
-
-	bool MoveChunkToCache(const ChunkCoord& chunkCoord) {
-		auto it = activeChunks.find(chunkCoord);
-		if (it == activeChunks.end()) return false;
-
-		cachedChunks.emplace(chunkCoord);
-		activeChunks.erase(it);
-		return true;
-	}
 
 	bool LoadChunkFromCache(const ChunkCoord& chunkCoord) {
 		auto it = cachedChunks.find(chunkCoord);
@@ -312,20 +332,24 @@ public:
 			ChunkCoord chunkCoord = GetChunkCoord(chunk->GetChunkWorldPosition());
 
 			chunk->UpdateMeshData(meshManager);
-			LoadChunkFromCache(chunkCoord);
+			activeChunks.emplace(chunkCoord);
 		}
 	}
 
 	void GenerateChunk(int chunkX, int chunkZ) {
 		ChunkCoord chunkCoord = { chunkX, chunkZ };
 
-		if (!LoadChunkFromCache(chunkCoord)) return;
+		if (LoadChunkFromCache(chunkCoord)) return;
+
 
 		auto [it_chunk, inserted] = processedChunks.try_emplace(chunkCoord);
 		if (!inserted) return;
 
 		Chunk& chunk = it_chunk->second;
-		chunk.InitChunk(chunkX, chunkZ);
+
+		if (!LoadChunkFromDisk(chunkCoord, &chunk)) {
+			chunk.InitChunk(chunkX, chunkZ);
+		}
 
 		for (unsigned int i = 0; i < 4; i++) {
 			Vec3 neighborOffset = Block::cubeFaces[i].normal;
@@ -337,8 +361,7 @@ public:
 			Chunk* neighbor = &it->second;
 			chunk.neighbors[i] = neighbor;
 
-			int inverseOffset = (i % 2 == 0) ? 1 : -1;
-			neighbor->neighbors[i + inverseOffset] = &chunk;
+			neighbor->neighbors[i ^ 1] = &chunk;
 
 			AddChunkToQueue(neighbor);
 		}
@@ -385,6 +408,48 @@ public:
 		}
 	}
 
+	bool LoadChunkFromDisk(ChunkCoord chunkCoord, Chunk* chunk) {
+		std::string dir = std::format(chunkDiskFilename, chunkCoord.x, chunkCoord.z);
+
+		std::ifstream chunkDataFile(dir, std::ios::binary);
+		if (!chunkDataFile) return false;
+
+		std::vector<Block> data(Chunk::DATA_SIZE);
+
+		for (unsigned int i = 0; i < Chunk::DATA_SIZE; i++) {
+			chunkDataFile.read(reinterpret_cast<char*>(&data[i]), sizeof(Block));
+
+			if (!chunkDataFile) return false;
+		}
+
+		chunkDataFile.close();
+
+		chunk->InitChunk(chunkCoord.x, chunkCoord.z, data.data());
+
+		return true;
+	}
+
+	void SaveChunkToDisk(ChunkCoord chunkCoord) {
+		auto it = processedChunks.find(chunkCoord);
+		if (it == processedChunks.end()) return;
+
+		Chunk& chunk = it->second;
+
+		std::filesystem::create_directories(chunkDiskFolder);
+
+		std::string dir = std::format(chunkDiskFilename, chunkCoord.x, chunkCoord.z);
+
+		std::ofstream chunkDataFile(dir, std::ios::binary);
+		if (!chunkDataFile) return;
+
+		for (unsigned int i = 0; i < Chunk::DATA_SIZE; i++) {
+			const Block& block = chunk.GetBlockData(i);
+			chunkDataFile.write(reinterpret_cast<const char*>(&block), sizeof(Block));
+		}
+
+		chunkDataFile.close();
+	}
+
 	void UnloadChunk(const ChunkCoord& coord) {
 		auto it = activeChunks.find(coord);
 		if (it == activeChunks.end()) return;
@@ -392,7 +457,7 @@ public:
 		activeChunks.erase(it);
 	}
 
-	void UnloadDistanceChunks(const Player* player) {
+	void UnloadDistanceChunks(const Player* player, MeshManager* meshManager) {
 		ChunkCoord playerChunkPos = GetChunkCoord(player->GetWorldPosition());
 
 		while (!threadKill) {
@@ -406,9 +471,28 @@ public:
 			playerChunkPos = currentPlayerChunk;
 			
 			std::lock_guard<std::mutex> lock(chunkMutex);
+
+			// Store chunks to cache
 			for (auto it = activeChunks.begin(); it != activeChunks.end();) {
-				if (playerChunkPos.IsWithinDistance(*it, chunkUnloadDistance)) it++;
-				else MoveChunkToCache(*it);
+				if (!playerChunkPos.IsWithinDistance(*it, chunkUnloadDistance)) {
+					cachedChunks.emplace(*it);
+					it = activeChunks.erase(it);
+				} else it++;
+			}
+
+			// Store chunks in cache to disk if too far
+			for (auto it = cachedChunks.begin(); it != cachedChunks.end();) {
+				if (!playerChunkPos.IsWithinDistance(*it, chunkDiskDistance)) {
+					SaveChunkToDisk(*it);
+
+					Chunk* chunk = &processedChunks.at(*it);
+					chunk->UnlinkNeighbors();
+
+					meshManager->ReleaseDeferred(chunk->GetName());
+
+					processedChunks.erase(*it);
+					it = cachedChunks.erase(it);
+				} else it++;
 			}
 
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -550,7 +634,7 @@ public:
 
 		worldGenThread = std::thread(&ChunkGenerator::GenerateWorld, this, player);
 		chunkCreateThread = std::thread(&ChunkGenerator::CreateChunkMesh, this, meshManager);
-		chunkUnloadThread = std::thread(&ChunkGenerator::UnloadDistanceChunks, this, player);
+		chunkUnloadThread = std::thread(&ChunkGenerator::UnloadDistanceChunks, this, player, meshManager);
 	}
 
 	void WaitForThreads() {
