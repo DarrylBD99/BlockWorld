@@ -24,6 +24,20 @@ private:
 	static constexpr float ambientLight = 0.35f;
 	inline static const Color lightColour = Color(0.70f, 0.68f, 0.62f);
 
+	GameObject skyBoxGameObject = {
+		"SKYBOX",
+		{},
+		1000.0f,
+		{
+			"Models/Textures/SkyBox_North.png",   // north
+			"Models/Textures/SkyBox_South.png",   // south
+			"Models/Textures/SkyBox_East.png",    // east
+			"Models/Textures/SkyBox_West.png",    // west
+			"Models/Textures/SkyBox_Top.png",     // top
+			"Models/Textures/SkyBox_Bottom.png"   // bottom
+		}
+	};
+
 public:
 	TextureManager& GetTextures() { return textures; }
 	ShaderManager& GetShaders() { return shaders; }
@@ -32,13 +46,18 @@ public:
 		shaders.Load(core, "Static", "Shader/Static.hlsl", "Shader/Static.hlsl");
 		psos.CreatePSO(core, "Static", shaders.GetVS("Static"), shaders.GetPS("Static"), Mesh::GetInputLayoutStatic());
 
+		shaders.Load(core, "Skybox", "Shader/Skybox.hlsl", "Shader/Skybox.hlsl");
+		psos.CreatePSO(core, "Skybox", shaders.GetVS("Skybox"), shaders.GetPS("Skybox"), Mesh::GetInputLayoutStatic());
+
 		shaders.Load(core, "Animated", "Shader/Animated.hlsl", "Shader/Animated.hlsl");
 		psos.CreatePSO(core, "Animated", shaders.GetVS("Animated"), shaders.GetPS("Animated"), Mesh::GetInputLayoutAnimated());
+
 	}
 
 	void Update(const std::string& var, const void* data) {
 		shaders.Update("Static", var, data);
 		shaders.Update("Animated", var, data);
+		shaders.Update("Skybox", var, data);
 	}
 
 	void LoadTextures(Core* core, const std::vector<std::string>& textureFilenames) {
@@ -59,6 +78,72 @@ public:
 	void UpdateAnimation(AnimatedGameObject& gameObject, const float& deltaTime) {
 		gameObject.animationInstance.Update(gameObject.currentAnimation, deltaTime);
 		Update("Bones", gameObject.animationInstance.matrices);
+	}
+
+	//void DrawStatic(Core* core, MeshManager* meshManager, const GameObject* object, const Matrix& viewProjection) {
+	//	core->BeginRenderPass();
+	//	psos.Bind(core, "Static");
+
+	//	UpdateWVP(object->World(), viewProjection);
+	//	UpdateLighting();
+
+	//	shaders.Apply(core, "Static");
+
+	//	for (const std::string& textureFilename : object->textureFilenames) {
+	//		shaders.UpdateTexturePS(core, textures.Find(textureFilename));
+	//	}
+
+	//	Mesh* mesh = meshManager->Get(object->meshName);
+
+	//	if (mesh == nullptr) return;
+	//	mesh->Draw(core);
+	//}
+	
+	static inline const Vec3 skyboxNormals[6] = {
+		{ 0, 0, 1}, // north
+		{ 0, 0,-1}, // south
+		{ 1, 0, 0}, // east
+		{-1, 0, 0}, // west
+		{ 0, 1, 0}, // top
+		{ 0,-1, 0}, // bottom
+	};
+
+	static inline const Vec3 skyboxUp[6] = {
+		{0, 1, 0}, // north
+		{0, 1, 0}, // south
+		{0, 1, 0}, // east
+		{0, 1, 0}, // west
+		{0, 0, 1}, // top
+		{0, 0, 1}, // bottom
+	};
+
+	void CreateSkyBox(Core* core, MeshManager* meshManager) {
+		std::vector<Vertex> vertices;
+		std::vector<unsigned int> indices;
+
+		for (unsigned int i = 0; i < 6; i++) {
+			Mesh::CreatePlane(vertices, indices, skyboxNormals[i ^ 1], skyboxUp[i], skyboxNormals[i] * 0.5, 1.0f, 1.0f, i);
+		}
+
+		LoadTextures(core, skyBoxGameObject.textureFilenames);
+		Mesh* mesh = meshManager->Add(core, "SKYBOX", vertices, indices);
+	}
+
+	void DrawSkyBox(Core* core, MeshManager* meshManager, const Matrix& viewProjection, const Vec3& cameraPos) {
+		core->BeginRenderPass();
+		psos.Bind(core, "Skybox");
+
+		UpdateWVP(Matrix::Translate(cameraPos) * Matrix::Scale(skyBoxGameObject.scale), viewProjection);
+		shaders.Apply(core, "Skybox");
+
+		for (const std::string& textureFilename : skyBoxGameObject.textureFilenames) {
+			shaders.UpdateTexturePS(core, textures.Find(textureFilename));
+		}
+
+		Mesh* mesh = meshManager->Get(skyBoxGameObject.meshName);
+
+		if (mesh == nullptr) return;
+		mesh->Draw(core);
 	}
 
 	void DrawStatic(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {

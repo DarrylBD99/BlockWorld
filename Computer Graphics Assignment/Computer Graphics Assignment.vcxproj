@@ -51,6 +51,12 @@
     <Image Include="BlockTextures\GrassSide.png" />
     <Image Include="BlockTextures\GrassTop.png" />
     <Image Include="BlockTextures\Temp.png" />
+    <Image Include="Models\Textures\SkyBox_Bottom.png" />
+    <Image Include="Models\Textures\SkyBox_East.png" />
+    <Image Include="Models\Textures\SkyBox_North.png" />
+    <Image Include="Models\Textures\SkyBox_South.png" />
+    <Image Include="Models\Textures\SkyBox_Top.png" />
+    <Image Include="Models\Textures\SkyBox_West.png" />
     <Image Include="Models\Textures\T_Animalstextures_alb.png" />
     <Image Include="Models\Textures\T_Animalstextures_nh.png" />
     <Image Include="Models\Textures\T_Animalstextures_rmax.png" />
@@ -71,6 +77,11 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Shader\Animated.hlsl">
+      <FileType>Document</FileType>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Shader\Skybox.hlsl">
       <FileType>Document</FileType>
     </None>
   </ItemGroup>

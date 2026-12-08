@@ -115,6 +115,9 @@
     <None Include="Shader\Animated.hlsl">
       <Filter>Source Files\Shader</Filter>
     </None>
+    <None Include="Shader\SkyBox.hlsl">
+      <Filter>Source Files\Shader</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Image Include="BlockTextures\Temp.png">
@@ -140,6 +143,24 @@
     </Image>
     <Image Include="BlockTextures\Glass.png">
       <Filter>Resource Files\BlockTextures</Filter>
+    </Image>
+    <Image Include="Models\Textures\SkyBox_Bottom.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\SkyBox_East.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\SkyBox_North.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\SkyBox_South.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\SkyBox_Top.png">
+      <Filter>Resource Files\Models\Textures</Filter>
+    </Image>
+    <Image Include="Models\Textures\SkyBox_West.png">
+      <Filter>Resource Files\Models\Textures</Filter>
     </Image>
   </ItemGroup>
 </Project>
