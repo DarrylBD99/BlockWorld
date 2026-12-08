@@ -269,6 +269,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	win.LockMouse(false);
 
 	chunkGenerator.WaitForThreads();
+	meshManager.ReleaseAll();
 	core.FlushGraphicsQueue();
 	core.Release();
 }

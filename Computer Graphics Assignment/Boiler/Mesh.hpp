@@ -102,6 +102,8 @@ public:
 
 	bool Release(const std::string& name);
 	bool ReleaseDeferred(const std::string& name);
+
+	void ReleaseAll();
 	void ReleaseAllDeferred(Core* core);
 };
 

@@ -4,6 +4,7 @@
 #include "stb_image.h"
 #include "Core.hpp"
 
+#include <memory>
 #include <unordered_map>
 #include <d3d12.h>
 #include <string>
@@ -70,34 +71,27 @@ public:
 			int w, h;
 
 			unsigned char* texels = stbi_load(filenames[i].c_str(), &w, &h, &channels, 0);
+			
 			if (width == 0 && height == 0) {
 				width = w;
 				height = h;
-			} else if (width != w || height != h) {
+			}
+
+			if (width != w || height != h) {
 				printf("Texture Import Error: Width and Height aren't the same. Skipping texture...");
 				stbi_image_free(texels);
 				continue;
 			}
 
-			if (channels == 3) {
-				channels = 4;
-				unsigned char* texelsWithAlpha = new unsigned char[width * height * channels];
-				for (int i = 0; i < (width * height); i++) {
-					texelsWithAlpha[i * 4] = texels[i * 3];
-					texelsWithAlpha[(i * 4) + 1] = texels[(i * 3) + 1];
-					texelsWithAlpha[(i * 4) + 2] = texels[(i * 3) + 2];
-					texelsWithAlpha[(i * 4) + 3] = 255;
-				}
-
-				images[i] = texelsWithAlpha;
-				stbi_image_free(texels);
-			}
-			else {
-				images[i] = texels;
-			}
+			images[i] = texels;
 		}
 
 		CreateTexture(core, width, height, images);
+
+		for (int i = 0; i < textureCount; i++)
+			stbi_image_free(images[i]);
+		
+		delete[] images;
 	}
 
 	void Release() {

@@ -49,14 +49,14 @@ public:
 		return chunkData[index];
 	}
 
-	void InitChunk(int chunkX, int chunkZ, Block* data) {
+	void InitChunk(int chunkX, int chunkZ, const Block* data) {
 		name = "Chunk_" +
 			std::to_string((int)chunkX) + "_" +
 			std::to_string((int)chunkZ);
 
 		worldPosition = Vec3{ (float)chunkX, 0, (float)chunkZ } * CHUNK_SIZE;
 
-		memmove(chunkData, data, sizeof(chunkData));
+		memcpy(chunkData, data, sizeof(chunkData));
 	}
 
 	void InitChunk(int chunkX, int chunkZ) {
@@ -416,11 +416,7 @@ public:
 
 		std::vector<Block> data(Chunk::DATA_SIZE);
 
-		for (unsigned int i = 0; i < Chunk::DATA_SIZE; i++) {
-			chunkDataFile.read(reinterpret_cast<char*>(&data[i]), sizeof(Block));
-
-			if (!chunkDataFile) return false;
-		}
+		chunkDataFile.read(reinterpret_cast<char*>(data.data()), sizeof(Block) * Chunk::DATA_SIZE);
 
 		chunkDataFile.close();
 
@@ -442,11 +438,8 @@ public:
 		std::ofstream chunkDataFile(dir, std::ios::binary);
 		if (!chunkDataFile) return false;
 
-		for (unsigned int i = 0; i < Chunk::DATA_SIZE; i++) {
-			const Block& block = chunk.GetBlockData(i);
-			chunkDataFile.write(reinterpret_cast<const char*>(&block), sizeof(Block));
-		}
-
+		chunkDataFile.write(reinterpret_cast<const char*>(&chunk.GetBlockData(0)), sizeof(Block) * Chunk::DATA_SIZE);
+		
 		chunkDataFile.close();
 
 		return true;
@@ -472,29 +465,34 @@ public:
 
 			playerChunkPos = currentPlayerChunk;
 			
-			std::lock_guard<std::mutex> lock(chunkMutex);
+			{
+				std::lock_guard<std::mutex> lock(chunkMutex);
 
-			// Store chunks to cache
-			for (auto it = activeChunks.begin(); it != activeChunks.end();) {
-				if (!playerChunkPos.IsWithinDistance(*it, chunkUnloadDistance)) {
-					cachedChunks.emplace(*it);
-					it = activeChunks.erase(it);
-				} else it++;
-			}
+				// Store chunks to cache
+				for (auto it = activeChunks.begin(); it != activeChunks.end();) {
+					if (!playerChunkPos.IsWithinDistance(*it, chunkUnloadDistance)) {
+						cachedChunks.emplace(*it);
+						it = activeChunks.erase(it);
+					} else it++;
+				}
 
-			// Store chunks in cache to disk if too far
-			for (auto it = cachedChunks.begin(); it != cachedChunks.end();) {
-				if (!playerChunkPos.IsWithinDistance(*it, chunkDiskDistance)) {
-					if (!SaveChunkToDisk(*it)) continue;
+				// Store chunks in cache to disk if too far
+				for (auto it = cachedChunks.begin(); it != cachedChunks.end();) {
+					if (!playerChunkPos.IsWithinDistance(*it, chunkDiskDistance)) {
+						if (!SaveChunkToDisk(*it)) {
+							it++;
+							continue;
+						}
 
-					Chunk* chunk = &processedChunks.at(*it);
-					chunk->UnlinkNeighbors();
+						Chunk* chunk = &processedChunks.at(*it);
 
-					meshManager->ReleaseDeferred(chunk->GetName());
+						meshManager->ReleaseDeferred(chunk->GetName());
 
-					processedChunks.erase(*it);
-					it = cachedChunks.erase(it);
-				} else it++;
+						chunk->UnlinkNeighbors();
+						processedChunks.erase(*it);
+						it = cachedChunks.erase(it);
+					} else it++;
+				}
 			}
 
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));

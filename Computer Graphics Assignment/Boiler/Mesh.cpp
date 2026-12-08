@@ -177,6 +177,13 @@ void Mesh::Release() {
 //}
 
 Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
+	auto it = meshes.find(name);
+
+	if (it != meshes.end()) {
+        core->FlushGraphicsQueue();
+        it->second.Release();
+    }
+
 	Mesh& m = meshes[name];
 	m.Init(core, vertices, indices);
 
@@ -225,6 +232,13 @@ bool MeshManager::ReleaseDeferred(const std::string& name) {
 
 	deferredReleasedMesh.push(name);
 	return true;
+}
+
+void MeshManager::ReleaseAll() {
+	for (auto& it : meshes) {
+		it.second.Release();
+	}
+	meshes.clear();
 }
 
 
