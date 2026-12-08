@@ -93,36 +93,51 @@ public:
 		chunkData[GetIndex(x, y, z)].Init(blockID);
 	}
 
-	bool CanRenderFace(const int x, const int y, const int z, const Chunk* neighbor = nullptr) const {
+	bool CanRenderFace(const int x, const int y, const int z, const BlockType blockType) const {
 		if (y < 0 || y >= (int)CHUNK_HEIGHT)
-			return false;
+			return true;
 
 		if (x < 0 || z < 0 || x >= (int)CHUNK_SIZE || z >= (int)CHUNK_SIZE) {
-			if (neighbor == nullptr) return false;
+			if (x < 0 && neighbors[3] != nullptr) {
+				return neighbors[3]->CanRenderFace(CHUNK_SIZE - 1, y, z, blockType);
+			}
+			if (x >= (int)CHUNK_SIZE && neighbors[2] != nullptr) {
+				return neighbors[2]->CanRenderFace(0, y, z, blockType);
+			}
+			if (z < 0 && neighbors[1] != nullptr) {
+				return neighbors[1]->CanRenderFace(x, y, CHUNK_SIZE - 1, blockType);
+			}
+			if (z >= (int)CHUNK_SIZE && neighbors[0] != nullptr) {
+				return neighbors[0]->CanRenderFace(x, y, 0, blockType);
+			}
 
-			if (x < 0) return neighbor->CanRenderFace(CHUNK_SIZE - 1, y, z);
-			if (x >= (int)CHUNK_SIZE) return neighbor->CanRenderFace(0, y, z);
-			if (z < 0) return neighbor->CanRenderFace(x, y, CHUNK_SIZE - 1);
-			if (z >= (int)CHUNK_SIZE) return neighbor->CanRenderFace(x, y, 0);
-			return false;
+			return true;
 		}
 
 		Block block = chunkData[GetIndex(x, y, z)];
 
-		return !block.IsSolid() || block.IsTransparent();
+		return !block.IsSolid() || (block.IsTransparent() && block.GetType() != blockType);
 	}
 
 	bool IsBlockSolid(const int x, const int y, const int z, const Chunk* neighbor = nullptr) const {
 		if (y < 0 || y >= (int)CHUNK_HEIGHT)
 			return false;
-		
-		if (x < 0 || z < 0 || x >= (int)CHUNK_SIZE || z >= (int)CHUNK_SIZE) {
-			if (neighbor == nullptr) return false;
 
-			if (x < 0) return neighbor->IsBlockSolid(CHUNK_SIZE - 1, y, z);
-			if (x >= (int)CHUNK_SIZE) return neighbor->IsBlockSolid(0, y, z);
-			if (z < 0) return neighbor->IsBlockSolid(x, y, CHUNK_SIZE - 1);
-			if (z >= (int)CHUNK_SIZE) return neighbor->IsBlockSolid(x, y, 0);
+
+		if (x < 0 || z < 0 || x >= (int)CHUNK_SIZE || z >= (int)CHUNK_SIZE) {
+			if (x < 0 && neighbors[3] != nullptr) {
+				return neighbors[3]->IsBlockSolid(CHUNK_SIZE - 1, y, z);
+			}
+			if (x >= (int)CHUNK_SIZE && neighbors[2] != nullptr) {
+				return neighbors[2]->IsBlockSolid(0, y, z);
+			}
+			if (z < 0 && neighbors[1] != nullptr) {
+				return neighbors[1]->IsBlockSolid(x, y, CHUNK_SIZE - 1);
+			}
+			if (z >= (int)CHUNK_SIZE && neighbors[0] != nullptr) {
+				return neighbors[0]->IsBlockSolid(x, y, 0);
+			}
+
 			return false;
 		}
 
@@ -131,14 +146,13 @@ public:
 
 	void CreateCubeModel(const Vec3& worldPosition, const Block& block, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices) {
 		for (unsigned int f = 0; f < 6; f++) { // loop through each face
-			const Chunk* neighbor = (f < 4) ? neighbors[f] : nullptr;
 			Face face = Block::cubeFaces[f];
 
 			Vec3 facePos = worldPosition + face.normal;
 			facePos = facePos.Floor();
 
 			// Render Faces if next to Air
-			if (!CanRenderFace((int)facePos.x, (int)facePos.y, (int)facePos.z, neighbor)) continue;
+			if (!CanRenderFace((int)facePos.x, (int)facePos.y, (int)facePos.z, block.GetType())) continue;
 			
 			Mesh::CreatePlane(vertices, indices, face.normal, face.up, worldPosition + Vec3(0.5f, 0.5f, 0.5f) + face.normal * 0.5, 1.0f, 1.0f, block.GetTexture(f));
 		}
