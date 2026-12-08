@@ -19,7 +19,7 @@
 	- [x] Chunk Unloading to Disk
 - [ ] Blocks
 	- [x] Solid Blocks
-	- [ ] Transparent Blocks (Glass)
+	- [x] Transparent Blocks (Glass)
 	- [ ] Slabs
 	- [ ] Stairs
 - [ ] Collision System
@@ -30,7 +30,7 @@
 - [ ] Player
 	- [x] Movement
 	- [x] Break Block
-	- [ ] Place Block
+	- [x] Place Block
 	- [ ] Inventory
 - [ ] Pigs
 	- [ ] Spawning
