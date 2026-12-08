@@ -429,9 +429,9 @@ public:
 		return true;
 	}
 
-	void SaveChunkToDisk(ChunkCoord chunkCoord) {
+	bool SaveChunkToDisk(ChunkCoord chunkCoord) {
 		auto it = processedChunks.find(chunkCoord);
-		if (it == processedChunks.end()) return;
+		if (it == processedChunks.end()) return false;
 
 		Chunk& chunk = it->second;
 
@@ -440,7 +440,7 @@ public:
 		std::string dir = std::format(chunkDiskFilename, chunkCoord.x, chunkCoord.z);
 
 		std::ofstream chunkDataFile(dir, std::ios::binary);
-		if (!chunkDataFile) return;
+		if (!chunkDataFile) return false;
 
 		for (unsigned int i = 0; i < Chunk::DATA_SIZE; i++) {
 			const Block& block = chunk.GetBlockData(i);
@@ -448,6 +448,8 @@ public:
 		}
 
 		chunkDataFile.close();
+
+		return true;
 	}
 
 	void UnloadChunk(const ChunkCoord& coord) {
@@ -483,7 +485,7 @@ public:
 			// Store chunks in cache to disk if too far
 			for (auto it = cachedChunks.begin(); it != cachedChunks.end();) {
 				if (!playerChunkPos.IsWithinDistance(*it, chunkDiskDistance)) {
-					SaveChunkToDisk(*it);
+					if (!SaveChunkToDisk(*it)) continue;
 
 					Chunk* chunk = &processedChunks.at(*it);
 					chunk->UnlinkNeighbors();

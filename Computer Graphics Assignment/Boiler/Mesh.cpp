@@ -199,11 +199,10 @@ void MeshManager::AddDeferred(const std::string& name, const std::vector<Vertex>
 void MeshManager::CreateDeferred(Core* core) {
 	bool waited = false;
 	for (unsigned int i = 0; i < deferredMeshes.size(); i++) {
-		MeshData deferredMesh;
 		std::lock_guard<std::mutex> lock(meshMutex);
 		if (deferredMeshes.empty()) return;
 		
-		deferredMesh = std::move(deferredMeshes.front());
+		MeshData deferredMesh = std::move(deferredMeshes.front());
 		deferredMeshes.pop();
 		deferredMeshNames.pop_front();
 
@@ -213,15 +212,6 @@ void MeshManager::CreateDeferred(Core* core) {
 }
 
 bool MeshManager::Release(const std::string& name) {
-	std::lock_guard<std::mutex> lock(meshMutex);
-	auto it = meshes.find(name);
-	if (it == meshes.end()) return false;
-
-	deferredReleasedMesh.push(name);
-	return true;
-}
-
-bool MeshManager::ReleaseDeferred(const std::string& name) {
 	auto it = meshes.find(name);
 	if (it == meshes.end()) return false;
 
@@ -230,13 +220,24 @@ bool MeshManager::ReleaseDeferred(const std::string& name) {
 	return true;
 }
 
+bool MeshManager::ReleaseDeferred(const std::string& name) {
+	std::lock_guard<std::mutex> lock(meshMutex);
 
-void MeshManager::ReleaseAllDeferred() {
-	for (unsigned int i = 0; i < deferredMeshes.size(); i++) {
+	deferredReleasedMesh.push(name);
+	return true;
+}
+
+
+void MeshManager::ReleaseAllDeferred(Core* core) {
+	bool waited = false;
+
+	for (unsigned int i = 0; i < deferredReleasedMesh.size(); i++) {
 		std::lock_guard<std::mutex> lock(meshMutex);
 		if (deferredReleasedMesh.empty()) return;
 
 		Release(deferredReleasedMesh.front());
 		deferredReleasedMesh.pop();
+
+		if (!waited) { core->WaitForCurrentFrame(); waited = true; }
 	}
 }

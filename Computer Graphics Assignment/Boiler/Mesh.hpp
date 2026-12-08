@@ -102,7 +102,7 @@ public:
 
 	bool Release(const std::string& name);
 	bool ReleaseDeferred(const std::string& name);
-	void ReleaseAllDeferred();
+	void ReleaseAllDeferred(Core* core);
 };
 
 struct GameObject {
