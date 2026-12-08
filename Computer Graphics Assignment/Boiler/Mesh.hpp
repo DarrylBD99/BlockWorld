@@ -40,8 +40,6 @@ private:
 	static void CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
 	
 public:
-	static D3D12_INPUT_LAYOUT_DESC GetInputLayoutStatic();
-	static D3D12_INPUT_LAYOUT_DESC GetInputLayoutAnimated();
 	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, const float u, const float v, const unsigned int textureIndex = 0);
 	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec3& tangent, const float u, const float v, const unsigned int textureIndex = 0);
 

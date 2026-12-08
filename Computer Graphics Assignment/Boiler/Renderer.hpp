@@ -7,6 +7,8 @@
 #include "Shader.hpp"
 #include "Texture.hpp"
 #include "Core.hpp"
+#include "UserInterface.hpp"
+
 
 #include <d3d12.h>
 #include <unordered_map>
@@ -38,20 +40,63 @@ private:
 		}
 	};
 
+	static inline const Vec3 skyboxNormals[6] = {
+		{ 0, 0, 1}, // north
+		{ 0, 0,-1}, // south
+		{ 1, 0, 0}, // east
+		{-1, 0, 0}, // west
+		{ 0, 1, 0}, // top
+		{ 0,-1, 0}, // bottom
+	};
+
+	static inline const Vec3 skyboxUp[6] = {
+		{0, 1, 0}, // north
+		{0, 1, 0}, // south
+		{0, 1, 0}, // east
+		{0, 1, 0}, // west
+		{0, 0, 1}, // top
+		{0, 0, 1}, // bottom
+	};
+
+	static D3D12_INPUT_LAYOUT_DESC GetInputLayoutStatic() {
+		static const D3D12_INPUT_ELEMENT_DESC inputLayout[5] = {
+			{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0},
+			{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TEXINDEX", 0, DXGI_FORMAT_R32_UINT, 0, offsetof(Vertex, textureIndex), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}
+		};
+
+		return { inputLayout, 5 };
+	}
+
+	static D3D12_INPUT_LAYOUT_DESC GetInputLayoutAnimated() {
+		static const D3D12_INPUT_ELEMENT_DESC inputLayout[7] = {
+			{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0},
+			{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "BONEIDS" , 0, DXGI_FORMAT_R32G32B32A32_UINT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "BONEWEIGHTS" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TEXINDEX", 0, DXGI_FORMAT_R32_UINT, 0, offsetof(AnimatedVertex, textureIndex), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}
+		};
+
+		return { inputLayout, 7 };
+	}
+
 public:
 	TextureManager& GetTextures() { return textures; }
 	ShaderManager& GetShaders() { return shaders; }
 
 	void Init(Core* core) {
 		shaders.Load(core, "Static", "Shader/Static.hlsl", "Shader/Static.hlsl");
-		psos.CreatePSO(core, "Static", shaders.GetVS("Static"), shaders.GetPS("Static"), Mesh::GetInputLayoutStatic());
+		psos.CreatePSO(core, "Static", shaders.GetVS("Static"), shaders.GetPS("Static"), GetInputLayoutStatic());
 
 		shaders.Load(core, "Skybox", "Shader/Skybox.hlsl", "Shader/Skybox.hlsl");
-		psos.CreatePSO(core, "Skybox", shaders.GetVS("Skybox"), shaders.GetPS("Skybox"), Mesh::GetInputLayoutStatic());
+		psos.CreatePSO(core, "Skybox", shaders.GetVS("Skybox"), shaders.GetPS("Skybox"), GetInputLayoutStatic());
 
 		shaders.Load(core, "Animated", "Shader/Animated.hlsl", "Shader/Animated.hlsl");
-		psos.CreatePSO(core, "Animated", shaders.GetVS("Animated"), shaders.GetPS("Animated"), Mesh::GetInputLayoutAnimated());
-
+		psos.CreatePSO(core, "Animated", shaders.GetVS("Animated"), shaders.GetPS("Animated"), GetInputLayoutAnimated());
 	}
 
 	void Update(const std::string& var, const void* data) {
@@ -79,43 +124,6 @@ public:
 		gameObject.animationInstance.Update(gameObject.currentAnimation, deltaTime);
 		Update("Bones", gameObject.animationInstance.matrices);
 	}
-
-	//void DrawStatic(Core* core, MeshManager* meshManager, const GameObject* object, const Matrix& viewProjection) {
-	//	core->BeginRenderPass();
-	//	psos.Bind(core, "Static");
-
-	//	UpdateWVP(object->World(), viewProjection);
-	//	UpdateLighting();
-
-	//	shaders.Apply(core, "Static");
-
-	//	for (const std::string& textureFilename : object->textureFilenames) {
-	//		shaders.UpdateTexturePS(core, textures.Find(textureFilename));
-	//	}
-
-	//	Mesh* mesh = meshManager->Get(object->meshName);
-
-	//	if (mesh == nullptr) return;
-	//	mesh->Draw(core);
-	//}
-	
-	static inline const Vec3 skyboxNormals[6] = {
-		{ 0, 0, 1}, // north
-		{ 0, 0,-1}, // south
-		{ 1, 0, 0}, // east
-		{-1, 0, 0}, // west
-		{ 0, 1, 0}, // top
-		{ 0,-1, 0}, // bottom
-	};
-
-	static inline const Vec3 skyboxUp[6] = {
-		{0, 1, 0}, // north
-		{0, 1, 0}, // south
-		{0, 1, 0}, // east
-		{0, 1, 0}, // west
-		{0, 0, 1}, // top
-		{0, 0, 1}, // bottom
-	};
 
 	void CreateSkyBox(Core* core, MeshManager* meshManager) {
 		std::vector<Vertex> vertices;
