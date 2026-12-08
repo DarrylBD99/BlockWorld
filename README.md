@@ -43,6 +43,7 @@
 	- [ ] Crosshair
 - [ ] Misc
 	- [ ] Save and Load System
+	- [x] Simple SkyBox
 	- [ ] Surface Feature Generation
 	- [ ] Seeded World Generation
 	- [ ] Demo Video
