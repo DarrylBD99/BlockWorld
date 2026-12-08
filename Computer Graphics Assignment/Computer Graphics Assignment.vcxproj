@@ -41,6 +41,7 @@
     <ClInclude Include="Boiler\Shader.hpp" />
     <ClInclude Include="Boiler\Texture.hpp" />
     <ClInclude Include="Boiler\stb_image.h" />
+    <ClInclude Include="Boiler\UserInterface.hpp" />
     <ClInclude Include="Boiler\Window.hpp" />
     <ClInclude Include="Chunk.hpp" />
     <ClInclude Include="Player.hpp" />

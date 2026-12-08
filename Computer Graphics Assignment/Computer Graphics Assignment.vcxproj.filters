@@ -104,6 +104,9 @@
     <ClInclude Include="Boiler\Animation.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
+    <ClInclude Include="Boiler\UserInterface.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Shader\Static.hlsl">

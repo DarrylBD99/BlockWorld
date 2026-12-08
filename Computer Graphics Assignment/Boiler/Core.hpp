@@ -3,11 +3,17 @@
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
+#include <d3d11on12.h>
+#include <d2d1_3.h>
+#include <dwrite.h>
 #include <vector>
 
 #pragma comment (lib, "d3d12")
+#pragma comment(lib, "d3d11")
 #pragma comment (lib, "dxgi")
-#pragma comment (lib, "d3dcompiler.lib")
+#pragma comment (lib, "d3dcompiler")
+#pragma comment(lib, "d2d1")
+#pragma comment(lib, "dwrite")
 
 class GPUFence {
 private:
@@ -47,13 +53,17 @@ public:
 
 class Core {
 private:
-	static constexpr int bufferCount = 2; // Double Frame Buffer
+	static constexpr unsigned int bufferCount = 2; // Double Frame Buffer
 
 	int width = 0, height = 0;
 	
 	// GPU Device and Adapter
 	IDXGIAdapter1* adapter = nullptr;
 	ID3D12Device5* device = nullptr;
+
+	// DirectX11 Device (Purely for Direct2D UI)
+	ID3D11DeviceContext* context11 = nullptr;
+	ID3D11On12Device* on12Device = nullptr;
 
 	// Command Queues and SwapChain
 	ID3D12CommandQueue* graphicsQueue = nullptr;
@@ -87,6 +97,13 @@ private:
 	// Descriptor Heap
 	DescriptorHeap srvHeap;
 
+	// Direct2D
+	ID2D1DeviceContext* d2dContext = nullptr;
+	ID2D1SolidColorBrush* brush = nullptr;
+	
+	ID3D11Resource* wrapped[bufferCount];
+	ID2D1Bitmap1* bitmaps[bufferCount];
+
 	void RetrieveBestAdapter(IDXGIFactory6* factory);
 	void CreateCommandQueue();
 
@@ -103,6 +120,8 @@ private:
 	void CreateScissorRect();
 
 	void CreateRootSignature();
+
+	void CreateD2DAndWrite();
 
 public:
 	void Release();

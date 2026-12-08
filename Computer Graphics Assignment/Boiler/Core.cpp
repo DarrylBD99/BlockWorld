@@ -261,6 +261,38 @@ void Core::CreateRootSignature() {
 	serialized->Release();
 }
 
+void Core::CreateD2DAndWrite() {
+	ID2D1Factory1* d2dFactory = nullptr;
+	D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &d2dFactory);
+	IDXGIDevice* dxgiDevice = nullptr;
+	on12Device->QueryInterface(&dxgiDevice);
+
+	ID2D1Device* d2dDevice = nullptr;
+	d2dFactory->CreateDevice(dxgiDevice, &d2dDevice);
+	dxgiDevice->Release();
+	d2dFactory->Release();
+
+	d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &d2dContext);
+
+	IDWriteFactory* dwriteFactory = nullptr;
+	DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(&dwriteFactory));
+	d2dDevice->Release();
+	dwriteFactory->Release();
+
+	d2dContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::White), &brush);
+
+	D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_PREMULTIPLIED));
+
+	for (unsigned int i = 0; i < bufferCount; i++) {
+		D3D11_RESOURCE_FLAGS flags = { D3D11_BIND_RENDER_TARGET };
+		on12Device->CreateWrappedResource(backbuffers[i], &flags, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, IID_PPV_ARGS(&wrapped[i]));
+		IDXGISurface* surface = nullptr;
+		wrapped[i]->QueryInterface(&surface);
+		d2dContext->CreateBitmapFromDxgiSurface(surface, &properties, &bitmaps[i]);
+		surface->Release();
+	}
+}
+
 void Core::Init(HWND hwnd, const int width_, const int height_) {
 	width = width_;
 	height = height_;
@@ -298,6 +330,17 @@ void Core::Init(HWND hwnd, const int width_, const int height_) {
 	CreateRootSignature();
 
 	srvHeap.Init(device, 16384);
+
+	// DirectX 11 Device (For Direct2D UI)
+	ID3D11Device* device11 = nullptr;
+	IUnknown* queues[] = { graphicsQueue };
+
+	D3D11On12CreateDevice(device, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, queues, 1, 0, &device11, &context11, nullptr);
+
+	device11->QueryInterface(&on12Device);
+	device11->Release();
+
+	CreateD2DAndWrite();
 }
 
 void Core::ResetCommandList() {
@@ -312,17 +355,31 @@ ID3D12GraphicsCommandList4* Core::GetCommandList() const {
 
 
 void Core::Release() {
+
 	if (rootSignature != nullptr)
 		rootSignature->Release();
 
 	for (unsigned int i = 0; i < bufferCount; i++) {
+		if (bitmaps[i] != nullptr)
+			bitmaps[i]->Release();
+		if (wrapped[i] != nullptr)
+			wrapped[i]->Release();
 		if (graphicsCommandList[i] != nullptr)
 			graphicsCommandList[i]->Release();
 		if (graphicsCommandAllocator[i] != nullptr)
 			graphicsCommandAllocator[i]->Release();
-		
+
 		graphicsQueueFence[i].Release();
 	}
+
+	if (brush != nullptr)
+		brush->Release();
+	if (d2dContext != nullptr)
+		d2dContext->Release();
+
+	context11->Flush();
+	context11->Release();
+	on12Device->Release();
 
 	if (swapchain != nullptr)
 		swapchain->Release();
@@ -367,9 +424,23 @@ void Core::BeginFrame() {
 
 void Core::FinishFrame() {
 	unsigned int frameIndex = GetFrameIndex();
-	Barrier::Add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_RENDER_TARGET,
-		D3D12_RESOURCE_STATE_PRESENT, GetCommandList());
+	Barrier::Add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, GetCommandList());
+	
 	RunCommandList();
+
+	on12Device->AcquireWrappedResources(&wrapped[frameIndex], 1);
+	d2dContext->SetTarget(bitmaps[frameIndex]);
+	d2dContext->BeginDraw();
+
+	// Draw Simple Crosshair
+	float crosshairX = width * 0.5f, crosshairY = height * 0.5f;
+	d2dContext->DrawLine({ crosshairX - 10, crosshairY }, { crosshairX + 10, crosshairY }, brush, 2.0f);
+	d2dContext->DrawLine({ crosshairX, crosshairY - 10 }, { crosshairX, crosshairY + 10 }, brush, 2.0f);
+	
+	d2dContext->EndDraw();
+	on12Device->ReleaseWrappedResources(&wrapped[frameIndex], 1);
+	context11->Flush();
+
 	graphicsQueueFence[frameIndex].Signal(graphicsQueue);
 	swapchain->Present(1, 0);
 }

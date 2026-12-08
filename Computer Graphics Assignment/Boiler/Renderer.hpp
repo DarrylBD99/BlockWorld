@@ -7,8 +7,6 @@
 #include "Shader.hpp"
 #include "Texture.hpp"
 #include "Core.hpp"
-#include "UserInterface.hpp"
-
 
 #include <d3d12.h>
 #include <unordered_map>
