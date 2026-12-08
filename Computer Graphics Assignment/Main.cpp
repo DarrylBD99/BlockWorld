@@ -53,13 +53,13 @@ public:
 	}
 };
 
-void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEMLoader::GEMAnimation& gemAnimation, std::vector<AnimatedVertex>& vertices, std::vector<unsigned int>& indices, AnimationInstance& animationInstance, std::vector <std::string>& textureFilenames) {
+static void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEMLoader::GEMAnimation& gemAnimation, std::vector<AnimatedVertex>& vertices, std::vector<unsigned int>& indices, AnimationInstance& animationInstance, std::vector <std::string>& textureFilenames) {
 	for (GEMLoader::GEMMesh mesh : meshes) {
 		unsigned int indexBase = (unsigned int)vertices.size();
 
-		for (GEMLoader::GEMAnimatedVertex animatedVertex : mesh.verticesAnimated) {
+		for (unsigned int i = 0; i < mesh.verticesAnimated.size(); i++) {
 			AnimatedVertex vertex;
-			memcpy(&vertex, &animatedVertex, sizeof(animatedVertex));
+			memcpy(&vertex, &mesh.verticesAnimated[i], sizeof(GEMLoader::GEMAnimatedVertex));
 			vertex.textureIndex = 0;
 
 			vertices.push_back(vertex);
@@ -108,13 +108,13 @@ void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEMLoader:
 	}
 }
 
-void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames) {
+static void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames) {
 	for (GEMLoader::GEMMesh mesh : meshes) {
 		unsigned int indexBase = (unsigned int)vertices.size();
-		
-		for (GEMLoader::GEMStaticVertex staticVertex : mesh.verticesStatic) {
+
+		for (unsigned int i = 0; i < mesh.verticesStatic.size(); i++) {
 			Vertex vertex;
-			memcpy(&vertex, &staticVertex, sizeof(staticVertex));
+			memcpy(&vertex, &mesh.verticesStatic[i], sizeof(GEMLoader::GEMStaticVertex));
 			vertex.textureIndex = 0;
 
 			vertices.push_back(vertex);
@@ -148,6 +148,8 @@ static constexpr float gravity = -24.0f;
 static constexpr float jumpForce = 8.4f;
 static constexpr float fallMultiplier = 1.0f;
 static constexpr float maxFall = -18.0f;
+
+static constexpr float maxClickCooldown = 0.2f;
 
 std::atomic<bool> gameRunning{ true };
 
@@ -196,6 +198,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	float gravityCount = 0.0f;
 
 	gameRunning = true;
+
+	float leftClickCooldown = 0.0f;
+	float rightClickCooldown = 0.0f;
+
 	while (true) {
 		win.ProcessMessages();
 
@@ -209,8 +215,29 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		Matrix rotationX = Matrix::RotateX(-pitch);
 		Matrix rotationY = Matrix::RotateY(yaw);
 
+		if (leftClickCooldown >= maxClickCooldown) {
+			leftClickCooldown = 0.0f;
+		}
+		if (rightClickCooldown >= maxClickCooldown) {
+			rightClickCooldown = 0.0f;
+		}
+
 		if (win.MousePressed(0)) { // Left Click: Break Blocks
-			chunkGenerator.BreakBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection());
+			if (leftClickCooldown == 0.0f) {
+				chunkGenerator.BreakBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection());
+			}
+			leftClickCooldown += deltaTime;
+		} else {
+			leftClickCooldown = 0.0f;
+		}
+
+		if (win.MousePressed(1)) { // Right Click: Place Blocks
+			if (rightClickCooldown == 0.0f) {
+				chunkGenerator.PlaceBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection());
+			}
+			rightClickCooldown += deltaTime;
+		} else {
+			rightClickCooldown = 0.0f;
 		}
 
 		Vec3 velocity;
@@ -270,6 +297,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	chunkGenerator.WaitForThreads();
 	meshManager.ReleaseAll();
+
+	renderer.Release();
 	core.FlushGraphicsQueue();
 	core.Release();
 }

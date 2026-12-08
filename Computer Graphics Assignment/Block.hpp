@@ -10,6 +10,7 @@ enum BlockType : uint8_t {
 	Temp = 1,
 	Dirt = 2,
 	Grass = 3,
+	Glass = 4,
 };
 
 enum BlockModel : uint8_t {
@@ -28,6 +29,7 @@ private:
 		true,
 		true,
 		true,
+		true,
 	};
 
 	static constexpr uint8_t blockTextures[][6] = {
@@ -35,9 +37,11 @@ private:
 		{ 0, 0, 0, 0, 0, 0 },
 		{ 1, 1, 1, 1, 1, 1 },
 		{ 2, 2, 2, 2, 3, 1 },
+		{ 4, 4, 4, 4, 4, 4 },
 	};
 
 	static constexpr uint8_t blockTextureCount[] = {
+		6,
 		6,
 		6,
 		6,
@@ -48,7 +52,8 @@ private:
 		BlockModel::Cube,
 		BlockModel::Cube,
 		BlockModel::Cube,
-		BlockModel::Cube
+		BlockModel::Cube,
+		BlockModel::Cube,
 	};
 
 	static inline const std::vector<CollisionBox> collisionBoxes[] = {
@@ -62,7 +67,8 @@ public:
 		"BlockTextures/Temp.png",
 		"BlockTextures/Dirt.png",
 		"BlockTextures/GrassSide.png",
-		"BlockTextures/GrassTop.png"
+		"BlockTextures/GrassTop.png",
+		"BlockTextures/Glass.png",
 	};
 
 	static inline const Face cubeFaces[6] = {

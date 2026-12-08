@@ -103,4 +103,10 @@ public:
 			mesh->Draw(core);
 		}
 	}
+
+	void Release() {
+		textures.Release();
+		shaders.Release();
+		psos.Release();
+	}
 };

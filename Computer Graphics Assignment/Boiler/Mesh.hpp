@@ -11,7 +11,7 @@ struct Vertex {
 	Vec3 position;
 	Vec3 normal;
 	Vec4 tangent;
-	float u, v;
+	float u = 0.0f, v = 0.0f;
 
 	unsigned int textureIndex = 0;
 };
@@ -20,7 +20,7 @@ struct AnimatedVertex {
 	Vec3 position;
 	Vec3 normal;
 	Vec4 tangent;
-	float u, v;
+	float u = 0.0f, v = 0.0f;
 	unsigned int bonesIDs[4];
 	float boneWeights[4];
 
@@ -48,8 +48,6 @@ public:
 	static void CreatePlane(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& centerPos, const float sizeX, const float sizeY, const unsigned int textureIndex = 0);
 	//static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const float size, const Vec3& offset = {}, const unsigned int textureIndex = 0);
 	//static void CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {});
-
-	void CreateBuffers();
 
 	void Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices);
 	void Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);

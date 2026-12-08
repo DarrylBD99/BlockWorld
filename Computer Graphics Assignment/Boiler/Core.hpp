@@ -28,8 +28,8 @@ public:
 
 class DescriptorHeap {
 private:
-	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle;
-	D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle;
+	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = {};
+	D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle = {};
 	unsigned int incrementSize = 0;
 	int used = 0;
 public:
@@ -49,17 +49,17 @@ class Core {
 private:
 	static constexpr int bufferCount = 2; // Double Frame Buffer
 
-	int width, height;
+	int width = 0, height = 0;
 	
 	// GPU Device and Adapter
-	IDXGIAdapter1* adapter;
-	ID3D12Device5* device;
+	IDXGIAdapter1* adapter = nullptr;
+	ID3D12Device5* device = nullptr;
 
 	// Command Queues and SwapChain
-	ID3D12CommandQueue* graphicsQueue;
-	ID3D12CommandQueue* copyQueue;
-	ID3D12CommandQueue* computeQueue;
-	IDXGISwapChain3* swapchain;
+	ID3D12CommandQueue* graphicsQueue = nullptr;
+	ID3D12CommandQueue* copyQueue = nullptr;
+	ID3D12CommandQueue* computeQueue = nullptr;
+	IDXGISwapChain3* swapchain = nullptr;
 
 	// Command Allocators and List
 	ID3D12CommandAllocator* graphicsCommandAllocator[bufferCount];
@@ -73,8 +73,8 @@ private:
 	GPUFence graphicsQueueFence[bufferCount];
 
 	// Descriptor Heap
-	ID3D12DescriptorHeap* dsvHeap;
-	ID3D12Resource* dsv;
+	ID3D12DescriptorHeap* dsvHeap = nullptr;
+	ID3D12Resource* dsv = nullptr;
 	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle;
 
 	// Viewport

@@ -88,7 +88,7 @@ public:
 
 		CreateTexture(core, width, height, images);
 
-		for (int i = 0; i < textureCount; i++)
+		for (unsigned int i = 0; i < textureCount; i++)
 			stbi_image_free(images[i]);
 		
 		delete[] images;
@@ -97,6 +97,8 @@ public:
 	void Release() {
 		if (textureArray != nullptr)
 			textureArray->Release();
+
+		textureArray = nullptr;
 	}
 };
 
@@ -107,7 +109,7 @@ private:
 
 public:
 	void LoadTextures(Core* core, const std::vector<std::string>& filenames) {
-		TextureArray textureArray;
+		TextureArray textureArray = {};
 		textureArray.Init(core, filenames);
 		textureArrays.push_back(textureArray);
 

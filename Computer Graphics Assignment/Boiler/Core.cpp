@@ -203,13 +203,13 @@ void Core::CreateScissorRect() {
 
 void Core::CreateRootSignature() {
 	std::vector <D3D12_ROOT_PARAMETER > parameters;
-	D3D12_ROOT_PARAMETER rootParameterCBVS;
+	D3D12_ROOT_PARAMETER rootParameterCBVS = {};
 	rootParameterCBVS.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	rootParameterCBVS.Descriptor.ShaderRegister = 0; // Register(b0)
 	rootParameterCBVS.Descriptor.RegisterSpace = 0;
 	rootParameterCBVS.ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
 	parameters.push_back(rootParameterCBVS);
-	D3D12_ROOT_PARAMETER rootParameterCBPS;
+	D3D12_ROOT_PARAMETER rootParameterCBPS = {};
 	rootParameterCBPS.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	rootParameterCBPS.Descriptor.ShaderRegister = 0; // Register(b0)
 	rootParameterCBPS.Descriptor.RegisterSpace = 0;
@@ -223,7 +223,7 @@ void Core::CreateRootSignature() {
 	srvRange.BaseShaderRegister = 0; // starting at t0
 	srvRange.RegisterSpace = 0;
 	srvRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-	D3D12_ROOT_PARAMETER rootParameterTex;
+	D3D12_ROOT_PARAMETER rootParameterTex = {};
 	rootParameterTex.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 	rootParameterTex.DescriptorTable.NumDescriptorRanges = 1;
 	rootParameterTex.DescriptorTable.pDescriptorRanges = &srvRange;
@@ -359,11 +359,8 @@ void Core::BeginFrame() {
 	ResetCommandList();
 	Barrier::Add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET, GetCommandList());
 	GetCommandList()->OMSetRenderTargets(1, &renderTargetViewHandle, FALSE, &dsvHandle);
-	float color[4];
-	color[0] = 0;
-	color[1] = 0;
-	color[2] = 1.0;
-	color[3] = 1.0;
+	float color[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+
 	GetCommandList()->ClearRenderTargetView(renderTargetViewHandle, color, 0, nullptr);
 	GetCommandList()->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 }

@@ -18,13 +18,13 @@
 class Window {
 private:
 	bool keys[256];
-	int mouseX, mouseY;
-	float mouseDeltaX, mouseDeltaY;
+	int mouseX = 0, mouseY = 0;
+	float mouseDeltaX = 0.0f, mouseDeltaY = 0.0f;
 	
 	bool mouseButtons[3];
 	bool mouseLocked = false;
 
-	int width, height;
+	int width = 0, height = 0;
 
 	HWND hwnd;
 	HINSTANCE hinstance;

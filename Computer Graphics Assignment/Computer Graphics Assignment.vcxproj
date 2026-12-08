@@ -47,6 +47,7 @@
   </ItemGroup>
   <ItemGroup>
     <Image Include="BlockTextures\Dirt.png" />
+    <Image Include="BlockTextures\Glass.png" />
     <Image Include="BlockTextures\GrassSide.png" />
     <Image Include="BlockTextures\GrassTop.png" />
     <Image Include="BlockTextures\Temp.png" />

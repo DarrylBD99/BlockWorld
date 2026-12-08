@@ -116,7 +116,7 @@ public:
 			Face face = Block::cubeFaces[f];
 
 			Vec3 facePos = worldPosition + face.normal;
-			facePos.Floor();
+			facePos = facePos.Floor();
 
 			// Render Faces if next to Air
 			if (IsBlockSolid((int)facePos.x, (int)facePos.y, (int)facePos.z, neighbor)) continue;
@@ -244,6 +244,19 @@ public:
 		return true;
 	}
 
+	bool PlaceBlockAtChunkPos(const Vec3& chunkPos) {
+		int x = (int)std::floor(chunkPos.x);
+		int y = (int)std::floor(chunkPos.y);
+		int z = (int)std::floor(chunkPos.z);
+
+		if (x < 0 || y < 0 || z < 0 || x >= (int)CHUNK_SIZE || y >= (int)CHUNK_HEIGHT || z >= (int)CHUNK_SIZE)
+			return false;
+
+		Block& block = chunkData[GetIndex(x, y, z)];
+		block.Init(BlockType::Glass);
+		return true;
+	}
+
 	Vec3 GetChunkWorldPosition() const {
 		return worldPosition;
 	}
@@ -263,14 +276,14 @@ struct ChunkCoord {
 
 	bool operator==(const ChunkCoord&) const = default;
 
-	bool IsWithinDistance(const int targetX, const  int targetZ, const unsigned int distance) {
+	bool IsWithinDistance(const int targetX, const  int targetZ, const unsigned int distance) const {
 		int dx = x - targetX;
 		int dz = z - targetZ;
 
 		return (dx * dx + dz * dz <= int(distance * distance));
 	}
 
-	bool IsWithinDistance(const ChunkCoord& target, const unsigned int distance) {
+	bool IsWithinDistance(const ChunkCoord& target, const unsigned int distance) const {
 		return IsWithinDistance(target.x, target.z, distance);
 	}
 };
@@ -284,9 +297,9 @@ struct std::hash<ChunkCoord> {
 
 class ChunkGenerator {
 private:
-	static constexpr unsigned int chunkRenderDistance = 2;
-	static constexpr unsigned int chunkUnloadDistance = 4;
-	static constexpr unsigned int chunkDiskDistance = 6;
+	static constexpr unsigned int chunkRenderDistance = 8;
+	static constexpr unsigned int chunkUnloadDistance = 10;
+	static constexpr unsigned int chunkDiskDistance = 12;
 
 	static constexpr std::string_view chunkDiskFolder = "World/";
 	static constexpr std::string_view chunkDiskFilename = "World/Chunk_{}_{}.bin";
@@ -307,6 +320,13 @@ private:
 
 public:
 	std::unordered_set<ChunkCoord> activeChunks;
+
+	void RemeshChunk(Core* core, MeshManager* meshManager, Chunk* chunk) {
+		if (chunk == nullptr) return;
+
+		if (meshManager->HasDeferred(chunk->GetName())) chunk->UpdateMeshData(meshManager);
+		else chunk->UpdateMeshData(meshManager, core);
+	}
 
 	bool LoadChunkFromCache(const ChunkCoord& chunkCoord) {
 		auto it = cachedChunks.find(chunkCoord);
@@ -479,6 +499,11 @@ public:
 				// Store chunks in cache to disk if too far
 				for (auto it = cachedChunks.begin(); it != cachedChunks.end();) {
 					if (!playerChunkPos.IsWithinDistance(*it, chunkDiskDistance)) {
+						if (dirtyChunks.find(*it) == dirtyChunks.end()) {
+							it++;
+							continue;
+						}
+
 						if (!SaveChunkToDisk(*it)) {
 							it++;
 							continue;
@@ -490,6 +515,7 @@ public:
 
 						chunk->UnlinkNeighbors();
 						processedChunks.erase(*it);
+						dirtyChunks.erase(*it);
 						it = cachedChunks.erase(it);
 					} else it++;
 				}
@@ -500,7 +526,7 @@ public:
 	}
 
 	Vec3 GetChunkPos(const Vec3& worldPosition, const ChunkCoord& chunkCoord) const {
-		Vec3 chunkPos = worldPosition;
+		Vec3 chunkPos = worldPosition.Floor();
 		chunkPos.x -= (float)chunkCoord.x * (float)Chunk::CHUNK_SIZE;
 		chunkPos.z -= (float)chunkCoord.z * (float)Chunk::CHUNK_SIZE;
 
@@ -566,64 +592,120 @@ public:
 		}
 	}
 
-	bool BreakBlockAtPosition(Core* core, MeshManager* meshManager, const Vec3& worldPosition) {
+	void BreakBlockAtPosition(Core* core, MeshManager* meshManager, const Vec3& worldPosition) {
 		ChunkCoord chunkCoord = GetChunkCoord(worldPosition);
 		Chunk* chunk = GetChunk(chunkCoord);
-		if (chunk == nullptr) return false;
-
-		OutputDebugStringA(
-			(chunk->GetName() + "\n").c_str()
-		);
-		for (int i = 0; i < 4; i++) {
-			if (chunk->neighbors[i] != nullptr) {
-				OutputDebugStringA(
-					(chunk->neighbors[i]->GetName() + "\n").c_str()
-				);
-			}
-		}
+		if (chunk == nullptr) return;
 
 		Vec3 chunkPos = GetChunkPos(worldPosition, chunkCoord);
-		chunkPos.Floor();
+		chunkPos = chunkPos.Floor();
 
-		if (chunk->BreakBlockAtChunkPos(chunkPos)) {
-			chunk->UpdateMeshData(meshManager, core);
+		if (!chunk->BreakBlockAtChunkPos(chunkPos)) return;
+		dirtyChunks.emplace(chunkCoord);
+		RemeshChunk(core, meshManager, chunk);
+		
+		if (chunkPos.x == 0) RemeshChunk(core, meshManager, chunk->neighbors[3]);
+		if (chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1) RemeshChunk(core, meshManager, chunk->neighbors[2]);
 			
-			if (!(chunkPos.x <= 0 || chunkPos.z <= 0 || chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1 || chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1))
-				return true;
+		if (chunkPos.z == 0) RemeshChunk(core, meshManager, chunk->neighbors[1]);
+		if (chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1) RemeshChunk(core, meshManager, chunk->neighbors[0]);
 			
-			unsigned int neighborIndex = 0;
-				
-			if (chunkPos.x == 0) {
-				neighborIndex = 3;
-			} else if (chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1) {
-				neighborIndex = 2;
-			} else if (chunkPos.z == 0) {
-				neighborIndex = 1;
-			} else if (chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1) {
-				neighborIndex = 0;
-			}
+		return;
+	}
 
-			Chunk* neighborChunk = chunk->neighbors[neighborIndex];
+	void PlaceBlockAtPosition(Core* core, MeshManager* meshManager, const Vec3& worldPos, const Vec3& normal) {
+		Vec3 blockWorldPos = worldPos + normal;
+		
+		ChunkCoord chunkCoord = GetChunkCoord(blockWorldPos);
+		Chunk* chunk = GetChunk(chunkCoord);
+		if (chunk == nullptr) return;
 
-			if (neighborChunk != nullptr) {
-				if (meshManager->HasDeferred(neighborChunk->GetName())) {
-					neighborChunk->UpdateMeshData(meshManager);
-				} else {
-					neighborChunk->UpdateMeshData(meshManager, core);
-				}
-			}
-			
-			return true;
-		}
+		Vec3 chunkPos = GetChunkPos(blockWorldPos, chunkCoord);
+		chunkPos = chunkPos.Floor();
 
-		return false;
+		if (!chunk->PlaceBlockAtChunkPos(chunkPos)) return;
+		dirtyChunks.emplace(chunkCoord);
+		RemeshChunk(core, meshManager, chunk);
+
+		if (chunkPos.x == 0) RemeshChunk(core, meshManager, chunk->neighbors[3]);
+		if (chunkPos.x >= (int)Chunk::CHUNK_SIZE - 1) RemeshChunk(core, meshManager, chunk->neighbors[2]);
+
+		if (chunkPos.z == 0) RemeshChunk(core, meshManager, chunk->neighbors[1]);
+		if (chunkPos.z >= (int)Chunk::CHUNK_SIZE - 1) RemeshChunk(core, meshManager, chunk->neighbors[0]);
+
+		return;
 	}
 
 	bool BreakBlock(Core* core, MeshManager* meshManager, const Vec3& rayStartPosition, const Vec3 rayDirection, unsigned int distance = 5) {
 		Vec3 rayPosition = rayStartPosition;
-		for (unsigned int i = 0; i <= distance; i++) {
-			if (BreakBlockAtPosition(core, meshManager, rayPosition)) return true;
-			rayPosition += rayDirection;
+		Vec3 blockPos, normal;
+
+		if (RayCast(rayStartPosition, rayDirection, distance, blockPos, normal)) {
+			BreakBlockAtPosition(core, meshManager, blockPos);
+			return true;
+		}
+		return false;
+	}
+
+	bool PlaceBlock(Core* core, MeshManager* meshManager, const Vec3& rayStartPosition, const Vec3 rayDirection, unsigned int distance = 5) {
+		Vec3 rayPosition = rayStartPosition;
+		Vec3 blockPos, normal;
+
+		if (RayCast(rayStartPosition, rayDirection, distance, blockPos, normal)) {
+			PlaceBlockAtPosition(core, meshManager, blockPos, normal);
+			return true;
+		}
+		return false;
+	}
+
+	bool IsBlockSolid(const Vec3 worldPos){
+		ChunkCoord chunkCoord = GetChunkCoord(worldPos);
+		Chunk* chunk = GetChunk(chunkCoord);
+		Vec3 chunkPos = GetChunkPos(worldPos, chunkCoord);
+
+		return chunk->IsBlockSolid((int)chunkPos.x, (int)chunkPos.y, (int)chunkPos.z);
+	}
+	
+	// Amanatides & Woo 3D DDA
+	bool RayCast(const Vec3& origin, const Vec3& direction, unsigned int maxDistance, Vec3& blockPos, Vec3& normal) {
+		Vec3 rayDirection = direction.Normalize();
+		Vec3 rayBlockPosition = origin.Floor();
+
+		Vec3 rayStep = {};
+		Vec3 rayLength = {};
+		Vec3 rayDelta = {};
+
+		// Setup RayCast per axis
+		for (unsigned int i = 0; i < 3; i++) {
+			if (rayDirection.v[i] < 0.0f) {
+				rayStep.v[i] = -1.0f;
+				rayLength.v[i] = (origin.v[i] - rayBlockPosition.v[i]) / -rayDirection.v[i];
+				rayDelta.v[i] = 1.0f / -rayDirection.v[i];
+
+			} else {
+				rayStep.v[i] = 1.0f;
+				rayLength.v[i] = (rayBlockPosition.v[i] + 1.0f - origin.v[i]) / rayDirection.v[i];
+				rayDelta.v[i] = 1.0f / rayDirection.v[i];
+			}
+		}
+
+		float distance = 0.0f;
+
+		while (distance < maxDistance) {
+			// Get shortest length
+			unsigned int axis = 0;
+			if (rayLength.v[axis] > rayLength.y) axis = 1;
+			if (rayLength.v[axis] > rayLength.z) axis = 2;
+
+			distance = rayLength.v[axis];
+			rayBlockPosition.v[axis] += rayStep.v[axis];
+			rayLength.v[axis] += rayDelta.v[axis];
+
+			normal = { 0.0f };
+			normal.v[axis] = -rayStep.v[axis];
+			blockPos = rayBlockPosition;
+
+			if (IsBlockSolid(rayBlockPosition)) return true;
 		}
 
 		return false;

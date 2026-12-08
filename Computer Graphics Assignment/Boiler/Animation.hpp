@@ -10,7 +10,7 @@
 struct Bone {
 	std::string name;
 	Matrix offset;
-	int parentIndex;
+	int parentIndex = 0;
 };
 
 struct Skeleton {

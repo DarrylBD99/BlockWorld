@@ -69,3 +69,11 @@ void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob*
 void PSOManager::Bind(Core* core, std::string name) {
 	core->GetCommandList()->SetPipelineState(psos.at(name));
 }
+
+void PSOManager::Release() {
+	for (auto it = psos.begin(); it != psos.end();) {
+		if (it->second != nullptr) it->second->Release();
+
+		it = psos.erase(it);
+	}
+}
