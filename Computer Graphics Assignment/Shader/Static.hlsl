@@ -57,8 +57,8 @@ float4 PS(PS_INPUT input) : SV_Target0 {
     float diffuse = saturate(dot(N, L));
 
     float4 albedo = textures.Sample(samplerState, float3(input.UV, input.TextureIndex));
+    clip(albedo.a - 0.5f);
     
     float3 colour = albedo.rgb * (ambientLight + diffuse * lightColour.rgb);
-    float alpha = albedo.a > 0.5 ? 1.0 : 0.0;
-    return float4(colour, alpha);
+    return float4(colour, 1.0f);
 }

@@ -93,6 +93,25 @@ public:
 		chunkData[GetIndex(x, y, z)].Init(blockID);
 	}
 
+	bool CanRenderFace(const int x, const int y, const int z, const Chunk* neighbor = nullptr) const {
+		if (y < 0 || y >= (int)CHUNK_HEIGHT)
+			return false;
+
+		if (x < 0 || z < 0 || x >= (int)CHUNK_SIZE || z >= (int)CHUNK_SIZE) {
+			if (neighbor == nullptr) return false;
+
+			if (x < 0) return neighbor->CanRenderFace(CHUNK_SIZE - 1, y, z);
+			if (x >= (int)CHUNK_SIZE) return neighbor->CanRenderFace(0, y, z);
+			if (z < 0) return neighbor->CanRenderFace(x, y, CHUNK_SIZE - 1);
+			if (z >= (int)CHUNK_SIZE) return neighbor->CanRenderFace(x, y, 0);
+			return false;
+		}
+
+		Block block = chunkData[GetIndex(x, y, z)];
+
+		return !block.IsSolid() || block.IsTransparent();
+	}
+
 	bool IsBlockSolid(const int x, const int y, const int z, const Chunk* neighbor = nullptr) const {
 		if (y < 0 || y >= (int)CHUNK_HEIGHT)
 			return false;
@@ -119,7 +138,7 @@ public:
 			facePos = facePos.Floor();
 
 			// Render Faces if next to Air
-			if (IsBlockSolid((int)facePos.x, (int)facePos.y, (int)facePos.z, neighbor)) continue;
+			if (!CanRenderFace((int)facePos.x, (int)facePos.y, (int)facePos.z, neighbor)) continue;
 			
 			Mesh::CreatePlane(vertices, indices, face.normal, face.up, worldPosition + Vec3(0.5f, 0.5f, 0.5f) + face.normal * 0.5, 1.0f, 1.0f, block.GetTexture(f));
 		}

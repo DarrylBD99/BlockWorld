@@ -32,6 +32,14 @@ private:
 		true,
 	};
 
+	static constexpr bool blockTransparentState[] = {
+		false,
+		false,
+		false,
+		false,
+		true,
+	};
+
 	static constexpr uint8_t blockTextures[][6] = {
 		{ 0, 0, 0, 0, 0, 0 },
 		{ 0, 0, 0, 0, 0, 0 },
@@ -100,6 +108,10 @@ public:
 
 	bool IsSolid() const {
 		return blockSolidState[type];
+	}
+
+	bool IsTransparent() const {
+		return blockTransparentState[type];
 	}
 
 	BlockType GetType() const {
