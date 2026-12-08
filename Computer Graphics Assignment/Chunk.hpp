@@ -99,6 +99,7 @@ public:
 			Face face = Block::cubeFaces[f];
 
 			Vec3 facePos = worldPosition + face.normal;
+			facePos.Floor();
 
 			// Render Faces if next to Air
 			if (IsBlockSolid((int)facePos.x, (int)facePos.y, (int)facePos.z, neighbor)) continue;
@@ -186,9 +187,9 @@ public:
 	}
 
 	void GetGroundCollisionBoxes(const Vec3 chunkPos, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) const {
-		int x = (int)chunkPos.x;
-		int y = (int)chunkPos.y;
-		int z = (int)chunkPos.z;
+		int x = (int)std::floor(chunkPos.x);
+		int y = (int)std::floor(chunkPos.y);
+		int z = (int)std::floor(chunkPos.z);
 
 		for (int offsetX = -1; offsetX <= 1; offsetX++) {
 			for (int offsetZ = -1; offsetZ <= 1; offsetZ++) {
@@ -198,9 +199,9 @@ public:
 	}
 
 	void GetCollisionBoxes(const Vec3 chunkPos, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) const {
-		int x = (int)chunkPos.x;
-		int y = (int)chunkPos.y;
-		int z = (int)chunkPos.z;
+		int x = (int)std::floor(chunkPos.x);
+		int y = (int)std::floor(chunkPos.y);
+		int z = (int)std::floor(chunkPos.z);
 
 		for (int offsetX = -1; offsetX <= 1; offsetX++) {
 			for (int offsetY = -1; offsetY <= 2; offsetY++) {
@@ -211,10 +212,10 @@ public:
 		}
 	}
 
-	bool BreakBlockAtChunkPos(const Vec3& chunkPosition) {
-		int x = (int)chunkPosition.x;
-		int y = (int)chunkPosition.y;
-		int z = (int)chunkPosition.z;
+	bool BreakBlockAtChunkPos(const Vec3& chunkPos) {
+		int x = (int)std::floor(chunkPos.x);
+		int y = (int)std::floor(chunkPos.y);
+		int z = (int)std::floor(chunkPos.z);
 
 		if (x < 0 || y < 0 || z < 0 || x >= (int)CHUNK_SIZE || y >= (int)CHUNK_HEIGHT || z >= (int)CHUNK_SIZE)
 			return false;
@@ -235,6 +236,17 @@ struct ChunkCoord {
 	int x = 0, z = 0;
 
 	bool operator==(const ChunkCoord&) const = default;
+
+	bool IsWithinDistance(const int targetX, const  int targetZ, const unsigned int distance) {
+		int dx = x - targetX;
+		int dz = z - targetZ;
+
+		return (dx * dx + dz * dz <= int(distance * distance));
+	}
+
+	bool IsWithinDistance(const ChunkCoord& target, const unsigned int distance) {
+		return IsWithinDistance(target.x, target.z, distance);
+	}
 };
 
 template <>
@@ -246,12 +258,17 @@ struct std::hash<ChunkCoord> {
 
 class ChunkGenerator {
 private:
-	int chunkRenderDistance = 12;
+	static constexpr unsigned int chunkRenderDistance = 2;
+	static constexpr unsigned int chunkUnloadDistance = 4;
+	static constexpr unsigned int chunkDiskDistance = 6;
 
-	std::unordered_map<ChunkCoord, Chunk> chunks;
+	std::unordered_map<ChunkCoord, Chunk> processedChunks;
+	std::unordered_set<ChunkCoord> cachedChunks;
+	std::unordered_set<ChunkCoord> dirtyChunks;
 
 	std::thread worldGenThread;
 	std::thread chunkCreateThread;
+	std::thread chunkUnloadThread;
 
 	std::atomic<bool> threadKill = false;
 	std::deque<Chunk*> chunkQueue;
@@ -260,7 +277,26 @@ private:
 	std::condition_variable chunkCV;
 
 public:
-	std::unordered_map<std::string, ChunkCoord> processedChunks;
+	std::unordered_set<ChunkCoord> activeChunks;
+
+	bool MoveChunkToCache(const ChunkCoord& chunkCoord) {
+		auto it = activeChunks.find(chunkCoord);
+		if (it == activeChunks.end()) return false;
+
+		cachedChunks.emplace(chunkCoord);
+		activeChunks.erase(it);
+		return true;
+	}
+
+	bool LoadChunkFromCache(const ChunkCoord& chunkCoord) {
+		auto it = cachedChunks.find(chunkCoord);
+		if (it == cachedChunks.end()) return false;
+
+		activeChunks.emplace(chunkCoord);
+		cachedChunks.erase(it);
+
+		return true;
+	}
 
 	void CreateChunkMesh(MeshManager* meshManager) {
 		while (!threadKill) {
@@ -273,28 +309,30 @@ public:
 			chunkQueue.pop_front();
 			queuedChunks.erase(chunk);
 
+			ChunkCoord chunkCoord = GetChunkCoord(chunk->GetChunkWorldPosition());
+
 			chunk->UpdateMeshData(meshManager);
-			auto it = processedChunks.find(chunk->GetName());
-			if (it != processedChunks.end()) continue;
-			processedChunks.emplace(chunk->GetName(), GetChunkCoord(chunk->GetChunkWorldPosition()));
+			LoadChunkFromCache(chunkCoord);
 		}
 	}
 
 	void GenerateChunk(int chunkX, int chunkZ) {
 		ChunkCoord chunkCoord = { chunkX, chunkZ };
 
-		auto [iteration, inserted] = chunks.try_emplace(chunkCoord);
+		if (!LoadChunkFromCache(chunkCoord)) return;
+
+		auto [it_chunk, inserted] = processedChunks.try_emplace(chunkCoord);
 		if (!inserted) return;
 
-		Chunk& chunk = iteration->second;
+		Chunk& chunk = it_chunk->second;
 		chunk.InitChunk(chunkX, chunkZ);
 
 		for (unsigned int i = 0; i < 4; i++) {
 			Vec3 neighborOffset = Block::cubeFaces[i].normal;
 			ChunkCoord neighborChunkCoord = { chunkCoord.x + (int)neighborOffset.x, chunkCoord.z + (int)neighborOffset.z };
 
-			auto it = chunks.find(neighborChunkCoord);
-			if (it == chunks.end()) continue;
+			auto it = processedChunks.find(neighborChunkCoord);
+			if (it == processedChunks.end()) continue;
 
 			Chunk* neighbor = &it->second;
 			chunk.neighbors[i] = neighbor;
@@ -319,10 +357,7 @@ public:
 					if (playerChunkPos.x != chunkPosX || playerChunkPos.z != chunkPosZ)
 						return;
 
-					int dx = x - chunkPosX;
-					int dz = z - chunkPosZ;
-
-					if (dx * dx + dz * dz > chunkRenderDistance * chunkRenderDistance) continue;
+					if (!playerChunkPos.IsWithinDistance(x, z, chunkRenderDistance)) continue;
 
 					std::lock_guard<std::mutex> lock(chunkMutex);
 					GenerateChunk(x, z);
@@ -350,6 +385,36 @@ public:
 		}
 	}
 
+	void UnloadChunk(const ChunkCoord& coord) {
+		auto it = activeChunks.find(coord);
+		if (it == activeChunks.end()) return;
+
+		activeChunks.erase(it);
+	}
+
+	void UnloadDistanceChunks(const Player* player) {
+		ChunkCoord playerChunkPos = GetChunkCoord(player->GetWorldPosition());
+
+		while (!threadKill) {
+			ChunkCoord currentPlayerChunk = GetChunkCoord(player->GetWorldPosition());
+
+			if (playerChunkPos == currentPlayerChunk) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+				continue;
+			}
+
+			playerChunkPos = currentPlayerChunk;
+			
+			std::lock_guard<std::mutex> lock(chunkMutex);
+			for (auto it = activeChunks.begin(); it != activeChunks.end();) {
+				if (playerChunkPos.IsWithinDistance(*it, chunkUnloadDistance)) it++;
+				else MoveChunkToCache(*it);
+			}
+
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		}
+	}
+
 	Vec3 GetChunkPos(const Vec3& worldPosition, const ChunkCoord& chunkCoord) const {
 		Vec3 chunkPos = worldPosition;
 		chunkPos.x -= (float)chunkCoord.x * (float)Chunk::CHUNK_SIZE;
@@ -366,8 +431,8 @@ public:
 	}
 
 	Chunk* GetChunk(const ChunkCoord& chunkCoord) {
-		auto it_chunk = chunks.find(chunkCoord);
-		if (it_chunk == chunks.end()) return nullptr;
+		auto it_chunk = processedChunks.find(chunkCoord);
+		if (it_chunk == processedChunks.end()) return nullptr;
 
 		return &it_chunk->second;
 	}
@@ -485,6 +550,7 @@ public:
 
 		worldGenThread = std::thread(&ChunkGenerator::GenerateWorld, this, player);
 		chunkCreateThread = std::thread(&ChunkGenerator::CreateChunkMesh, this, meshManager);
+		chunkUnloadThread = std::thread(&ChunkGenerator::UnloadDistanceChunks, this, player);
 	}
 
 	void WaitForThreads() {
@@ -493,6 +559,7 @@ public:
 
 		worldGenThread.join();
 		chunkCreateThread.join();
+		chunkUnloadThread.join();
 	}
 
 	void AddChunkToQueue(Chunk* chunk) {
@@ -503,12 +570,12 @@ public:
 	}
 
 	void DrawChunks(Core* core, Renderer* renderer, MeshManager* meshManager, const Matrix& viewProjection) {
-		const unsigned int chunkCount = (unsigned int)processedChunks.size();
+		const unsigned int chunkCount = (unsigned int)activeChunks.size();
 		std::vector<GameObject> chunkGameObjects;
 		chunkGameObjects.reserve(chunkCount);
 
-		for (const auto& pair : processedChunks) {
-			chunkGameObjects.push_back(chunks.at(pair.second).GetGameObject());
+		for (const ChunkCoord& chunkCoord: activeChunks) {
+			chunkGameObjects.push_back(processedChunks.at(chunkCoord).GetGameObject());
 		}
 		
 		renderer->DrawStatic(core, meshManager, chunkGameObjects, viewProjection);
