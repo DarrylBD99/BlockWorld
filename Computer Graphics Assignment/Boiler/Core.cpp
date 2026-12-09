@@ -53,6 +53,13 @@ void DescriptorHeap::Init(ID3D12Device5* device, int num) {
 	used = 0;
 }
 
+void DescriptorHeap::Release() {
+	if (heap != nullptr) {
+		heap->Release();
+		heap = nullptr;
+	}
+}
+
 void Core::RetrieveBestAdapter(IDXGIFactory6* factory) {
 	// Get all adapters
 	IDXGIAdapter1* adapterf;
@@ -77,6 +84,9 @@ void Core::RetrieveBestAdapter(IDXGIFactory6* factory) {
 		}
 	}
 	adapter = adapters[useAdapterIndex];
+
+	for (int i = 0; i < (int)adapters.size(); i++)
+		if (i != useAdapterIndex) adapters[i]->Release();
 }
 
 void Core::CreateCommandQueue() {
@@ -253,8 +263,8 @@ void Core::CreateRootSignature() {
 	desc.NumStaticSamplers = 1;
 	desc.pStaticSamplers = &staticSampler;
 
-	ID3DBlob* serialized;
-	ID3DBlob* error;
+	ID3DBlob* serialized = nullptr;
+	ID3DBlob* error = nullptr;
 	D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &error);
 
 	device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&rootSignature));
@@ -355,6 +365,7 @@ ID3D12GraphicsCommandList4* Core::GetCommandList() const {
 
 
 void Core::Release() {
+	FlushGraphicsQueue();
 
 	if (rootSignature != nullptr)
 		rootSignature->Release();
@@ -370,27 +381,49 @@ void Core::Release() {
 			graphicsCommandAllocator[i]->Release();
 
 		graphicsQueueFence[i].Release();
+
+		if (backbuffers[i] != nullptr)
+			backbuffers[i]->Release();
 	}
+	delete[] backbuffers;
 
 	if (brush != nullptr)
 		brush->Release();
-	if (d2dContext != nullptr)
+	if (d2dContext != nullptr) {
+		d2dContext->SetTarget(nullptr);
+		d2dContext->Flush();
 		d2dContext->Release();
+	}
 
-	context11->Flush();
-	context11->Release();
-	on12Device->Release();
+	if (context11 != nullptr) {
+		context11->ClearState();
+		context11->Flush();
+		context11->Release();
+	}
 
+	if (on12Device != nullptr)
+		on12Device->Release();
+	
+	srvHeap.Release();
+
+	if (backbufferHeap != nullptr)
+		backbufferHeap->Release();
+	if (dsv != nullptr)
+		dsv->Release();
+	if (dsvHeap != nullptr)
+		dsvHeap->Release();
 	if (swapchain != nullptr)
 		swapchain->Release();
+	if (device != nullptr)
+		device->Release();
 	if (computeQueue != nullptr)
 		computeQueue->Release();
 	if (copyQueue != nullptr)
 		copyQueue->Release();
 	if (graphicsQueue != nullptr)
 		graphicsQueue->Release();
-	if (device != nullptr)
-		device->Release();
+	if (adapter != nullptr)
+		adapter->Release();
 }
 
 void Core::RunCommandList() {
@@ -411,7 +444,7 @@ void Core::BeginFrame() {
 
 	D3D12_CPU_DESCRIPTOR_HANDLE renderTargetViewHandle = backbufferHeap -> GetCPUDescriptorHandleForHeapStart();
 	unsigned int renderTargetViewDescriptorSize = device -> GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-	renderTargetViewHandle.ptr += frameIndex * renderTargetViewDescriptorSize;
+	renderTargetViewHandle.ptr += size_t(frameIndex) * renderTargetViewDescriptorSize;
 
 	ResetCommandList();
 	Barrier::Add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET, GetCommandList());
@@ -424,7 +457,6 @@ void Core::BeginFrame() {
 
 void Core::FinishFrame() {
 	unsigned int frameIndex = GetFrameIndex();
-	Barrier::Add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, GetCommandList());
 	
 	RunCommandList();
 
@@ -438,6 +470,7 @@ void Core::FinishFrame() {
 	d2dContext->DrawLine({ crosshairX, crosshairY - 10 }, { crosshairX, crosshairY + 10 }, brush, 2.0f);
 	
 	d2dContext->EndDraw();
+	d2dContext->SetTarget(nullptr);
 	on12Device->ReleaseWrappedResources(&wrapped[frameIndex], 1);
 	context11->Flush();
 

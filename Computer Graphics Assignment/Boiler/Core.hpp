@@ -49,6 +49,8 @@ public:
 	int GetIncrementSize() const { return incrementSize; }
 	D3D12_CPU_DESCRIPTOR_HANDLE& GetCPUHandle() { return cpuHandle; }
 	D3D12_GPU_DESCRIPTOR_HANDLE& GetGPUHandle() { return gpuHandle; }
+
+	void Release();
 };
 
 class Core {

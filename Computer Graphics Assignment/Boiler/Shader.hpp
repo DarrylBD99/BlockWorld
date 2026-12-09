@@ -113,8 +113,11 @@ public:
 	void Release() {
 		for (auto& entry : shaders) {
 			Shader& shader = entry.second;
-			shader.vs->Release();
-			shader.ps->Release();
+			shader.vsConstantBuffer.Release();
+			if (shader.vs != nullptr) shader.vs->Release();
+
+			shader.psConstantBuffer.Release();
+			if (shader.ps != nullptr) shader.ps->Release();
 		}
 		
 		shaders.clear();

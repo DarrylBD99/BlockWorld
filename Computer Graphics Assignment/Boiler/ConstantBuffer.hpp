@@ -23,6 +23,7 @@ public:
 	void Init(Core* core, ID3DBlob* shader, unsigned int sizeInBytes, unsigned int maxDrawCalls_ = 1024);
 	void Update(const std::string& name, const void* data);
 	D3D12_GPU_VIRTUAL_ADDRESS GetGPUAddress() const;
+	void Release();
 
 	void Next();
 	bool Has(const std::string& name) const { return constantBufferData.find(name) != constantBufferData.end(); }

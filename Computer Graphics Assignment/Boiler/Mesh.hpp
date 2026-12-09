@@ -54,6 +54,7 @@ public:
 	void Draw(Core* core) const;
 
 	void Release();
+	void ReleaseDeferred(Core* core);
 };
 
 #include <queue>

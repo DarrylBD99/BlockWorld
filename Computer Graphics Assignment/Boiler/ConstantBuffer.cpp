@@ -59,6 +59,14 @@ void ConstantBuffer::Update(const std::string& name, const void* data) {
 	memcpy(&buffer[offset + cbVariable.offset], data, cbVariable.size);
 }
 
+void ConstantBuffer::Release() {
+	if (constantBuffer == nullptr) return;
+	constantBuffer->Unmap(0, nullptr);
+	constantBuffer->Release();
+	constantBuffer = nullptr;
+	buffer = nullptr;
+}
+
 D3D12_GPU_VIRTUAL_ADDRESS ConstantBuffer::GetGPUAddress() const{
 	return (constantBuffer->GetGPUVirtualAddress() + (offsetIndex * cbSizeInBytes));
 }

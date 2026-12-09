@@ -5,7 +5,7 @@ Window* window = nullptr;
 
 void Window::UpdateMouse(const int mouseX_, const int mouseY_) {
 	if (mouseLocked) {
-		SetCursorPos(width * 0.5, height * 0.5);
+		SetCursorPos(int(float(width) * 0.5), int(float(height) * 0.5));
 		return;
 	}
 

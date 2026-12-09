@@ -130,7 +130,6 @@ static void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vecto
 }
 
 float mouseSensitivity = 0.002f;
-float deltaTime;
 
 int width, height;
 
@@ -141,6 +140,7 @@ Core core;
 Renderer renderer;
 MeshManager meshManager;
 PhysicsEngine physicsEngine;
+ChunkGenerator chunkGenerator;
 
 GEMLoader::GEMModelLoader modelLoader;
 
@@ -153,14 +153,64 @@ static constexpr float maxClickCooldown = 0.2f;
 
 std::atomic<bool> gameRunning{ true };
 
+static constexpr float physicsDeltaTime = 1.0f / 60.0f;
+float dtCounter = 0.0f;
+float gravityCount = 0.0f;
+void PhysicsUpdate(const float& deltaTime) {
+	dtCounter += deltaTime;
+	if (dtCounter < physicsDeltaTime) return;
+
+	dtCounter -= physicsDeltaTime;
+
+	Vec3 velocity;
+	if (win.IsKeyPressed('W')) velocity.z += 1.0f;
+	if (win.IsKeyPressed('S')) velocity.z -= 1.0f;
+	if (win.IsKeyPressed('A')) velocity.x -= 1.0f;
+	if (win.IsKeyPressed('D')) velocity.x += 1.0f;
+
+	Vec3 lookingDir = player.GetLookingDirection();
+	Vec3 forward = Vec3(lookingDir.x, 0.0f, lookingDir.z).Normalize();
+	Vec3 right = Vec3(forward.z, 0.0f, -forward.x);
+
+	velocity = (forward * velocity.z + right * velocity.x).Normalize() * Player::MOVE_SPEED * physicsDeltaTime;
+
+	gravityCount += gravity * physicsDeltaTime;
+	gravityCount = std::max(gravityCount, maxFall);
+
+	bool falling = gravityCount <= 0.0f;
+	PhysicsBody* playerPhysicsBody = player.GetPhysicsBody(&physicsEngine);
+	bool grounded = falling && chunkGenerator.IsColliding(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, Vec3(0.0f, gravityCount * physicsDeltaTime, 0.0f));
+
+	if (grounded) {
+		gravityCount = 0.0f;
+
+		if (win.IsKeyPressed(VK_SPACE)) gravityCount = jumpForce;
+	}
+	// Tried adding a curve where falling is faster than jumping similar to platformers
+	// Didn't like how it felt
+	//else if (falling && gravityCount > maxFall) {
+	//	gravityCount *= fallMultiplier;
+	//}
+
+	velocity.y = gravityCount * physicsDeltaTime;
+
+	chunkGenerator.UpdateCollision(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, velocity);
+
+	// Makes sure that player doesn't fall face in the earth when chunk has not loaded
+	if (chunkGenerator.GetChunk(chunkGenerator.GetChunkCoord(player.GetWorldPosition())) != nullptr) {
+		player.AddVelocity(&physicsEngine, velocity);
+	} else {
+		gravityCount = 0.0f;
+	}
+}
+
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
-	win.Init("My Window", 1024, 1024, 0, 0);
+	win.Init("BlockWorld", 1024, 1024, 0, 0);
 
 	width = win.GetWidth();
 	height = win.GetHeight();
 
 	player.Init({ 0.0f, (float)Chunk::GetSurfaceHeight(0, -5), -5.0f }, &physicsEngine, Chunk::CHUNK_SIZE);
-	PhysicsBody* playerPhysicsBody = player.GetPhysicsBody(&physicsEngine);
 
 	core.Init(win.GetWindowHandler(), width, height);
 
@@ -188,15 +238,13 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
 	Vec3 forward(0, 0, 1);
 	float yaw = 0, pitch = 0;
+	float deltaTime;
 
 	Timer timer;
 
 	win.LockMouse(true);
 
-	ChunkGenerator chunkGenerator;
 	chunkGenerator.Init(&core, &renderer, &meshManager, &player);
-
-	float gravityCount = 0.0f;
 
 	gameRunning = true;
 
@@ -241,41 +289,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 			rightClickCooldown = 0.0f;
 		}
 
-		Vec3 velocity;
-		if (win.IsKeyPressed('W')) velocity.z += 1.0f;
-		if (win.IsKeyPressed('S')) velocity.z -= 1.0f;
-		if (win.IsKeyPressed('A')) velocity.x -= 1.0f;
-		if (win.IsKeyPressed('D')) velocity.x += 1.0f;
-
-		velocity = rotationY.MulVec(velocity.Normalize()) * Player::MOVE_SPEED * deltaTime;
-
-		gravityCount += gravity * deltaTime;
-		gravityCount = std::max(gravityCount, maxFall);
-
-		bool falling = gravityCount <= 0.0f;
-		bool grounded = falling && chunkGenerator.IsColliding(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, Vec3(0.0f, gravityCount * deltaTime, 0.0f));
-
-		if (grounded) {
-			gravityCount = 0.0f;
-
-			if (win.IsKeyPressed(VK_SPACE)) gravityCount = jumpForce;
-		}
-		// Tried adding a curve where falling is faster than jumping similar to platformers
-		// Didn't like how it felt
-		//else if (falling && gravityCount > maxFall) {
-		//	gravityCount *= fallMultiplier;
-		//}
-
-		velocity.y = gravityCount * deltaTime;
-
-		chunkGenerator.UpdateCollision(&physicsEngine, player.GetWorldPosition(), playerPhysicsBody, velocity);
-
-		// Makes sure that player doesn't fall face in the earth when chunk has not loaded
-		if (chunkGenerator.GetChunk(chunkGenerator.GetChunkCoord(player.GetWorldPosition())) != nullptr) {
-			player.AddVelocity(&physicsEngine, velocity);
-		}
-
 		player.SetLookingDirection((rotationY * rotationX).MulVec(forward));
+
+		PhysicsUpdate(deltaTime);
 
 		pitch = std::clamp(pitch, -1.5f, 1.5f);
 
@@ -298,9 +314,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	win.LockMouse(false);
 
 	chunkGenerator.WaitForThreads();
-	meshManager.ReleaseAll();
-
-	renderer.Release();
 	core.FlushGraphicsQueue();
+	meshManager.ReleaseAll();
+	renderer.Release();
 	core.Release();
 }

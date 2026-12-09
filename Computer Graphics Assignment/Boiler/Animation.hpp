@@ -117,9 +117,9 @@ public:
 
 class AnimationInstance {
 private:
-	Animation* animation;
+	Animation* animation = nullptr;
 	std::string currentAnimation;
-	float t;
+	float t = 0.0f;
 public:
 	Matrix matrices[256];
 
