@@ -126,6 +126,8 @@ private:
 	void CreateD2DAndWrite();
 
 public:
+	void CreateGPUBuffer(ID3D12Resource*& buffer, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
+
 	void Release();
 
 	ID3D12Device5* GetDevice() const { return device; }

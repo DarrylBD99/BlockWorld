@@ -364,6 +364,26 @@ ID3D12GraphicsCommandList4* Core::GetCommandList() const {
 }
 
 
+void Core::CreateGPUBuffer(ID3D12Resource*& buffer, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState) {
+	D3D12_HEAP_PROPERTIES heapprops = {};
+	heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
+	heapprops.CreationNodeMask = 1;
+	heapprops.VisibleNodeMask = 1;
+
+	D3D12_RESOURCE_DESC desc = {};
+	memset(&desc, 0, sizeof(D3D12_RESOURCE_DESC));
+	desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+	desc.Width = sizeInBytes;
+	desc.Height = 1;
+	desc.DepthOrArraySize = 1;
+	desc.MipLevels = 1;
+	desc.SampleDesc.Count = 1;
+	desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+
+	GetDevice()->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&buffer));
+	UploadResource(buffer, data, sizeInBytes, finalState);
+}
+
 void Core::Release() {
 	FlushGraphicsQueue();
 

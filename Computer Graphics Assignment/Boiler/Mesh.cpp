@@ -1,25 +1,5 @@
 #include "Mesh.hpp"
 
-void Mesh::CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState) {
-	D3D12_HEAP_PROPERTIES heapprops = {};
-	heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
-	heapprops.CreationNodeMask = 1;
-	heapprops.VisibleNodeMask = 1;
-
-	D3D12_RESOURCE_DESC desc = {};
-	memset(&desc, 0, sizeof(D3D12_RESOURCE_DESC));
-	desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-	desc.Width = sizeInBytes;
-	desc.Height = 1;
-	desc.DepthOrArraySize = 1;
-	desc.MipLevels = 1;
-	desc.SampleDesc.Count = 1;
-	desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-	core->GetDevice()->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&buffer));
-	core->UploadResource(buffer, data, sizeInBytes, finalState);
-}
-
 Vertex Mesh::AddVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, const float u, const float v, const unsigned int textureIndex) {
 	Vertex vertex;
 	vertex.position = position;
@@ -101,12 +81,12 @@ void Mesh::Init(Core* core, const void* vertices, const int vertexSizeInBytes, c
 
 	indexCount = numIndices;
 
-	CreateGPUBuffer(vertexBuffer, core, vertices, vbSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+	core->CreateGPUBuffer(vertexBuffer, vertices, vbSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
 	vbView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
 	vbView.StrideInBytes = vertexSizeInBytes;
 	vbView.SizeInBytes = vbSize;
 
-	CreateGPUBuffer(indexBuffer, core, indices, ibSize, D3D12_RESOURCE_STATE_INDEX_BUFFER);
+	core->CreateGPUBuffer(indexBuffer, indices, ibSize, D3D12_RESOURCE_STATE_INDEX_BUFFER);
 	ibView.BufferLocation = indexBuffer->GetGPUVirtualAddress();
 	ibView.Format = DXGI_FORMAT_R32_UINT;
 	ibView.SizeInBytes = ibSize;
@@ -124,23 +104,55 @@ void Mesh::Init(Core* core, std::vector<AnimatedVertex> vertices, std::vector <u
 	Init(core, &vertices[0], sizeof(AnimatedVertex), unsigned int(vertices.size()), &indices[0], unsigned int(indices.size()));
 }
 
-void Mesh::Draw(Core* core) const {
-	core->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	core->GetCommandList()->IASetVertexBuffers(0, 1, &vbView);
-	core->GetCommandList()->IASetIndexBuffer(&ibView);
-	core->GetCommandList()->DrawIndexedInstanced(indexCount, 1, 0, 0, 0);
+void Mesh::AddInstances(Core* core, const void* instances, const int instanceSizeInBytes, const unsigned int numInstances) {
+	unsigned int instanceSize = numInstances * instanceSizeInBytes;
+	instanceCount = numInstances;
+
+	core->CreateGPUBuffer(vertexBuffer, instances, instanceSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+	instanceView.BufferLocation = instanceBuffer->GetGPUVirtualAddress();
+	instanceView.StrideInBytes = instanceSizeInBytes;
+	instanceView.SizeInBytes = numInstances * instanceSizeInBytes;
 }
 
+void Mesh::AddInstances(Core* core, const std::vector<Instance>& instances) {
+	if (instances.size() == 0) return;
+
+	AddInstances(core, instances.data(), sizeof(Instance), unsigned int(instances.size()));
+}
+
+void Mesh::Draw(Core* core) const {
+	core->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+	if (instanceBuffer != nullptr) {
+		D3D12_VERTEX_BUFFER_VIEW views[2] = { vbView, instanceView };
+		core->GetCommandList()->IASetVertexBuffers(0, 2, views);
+	} else {
+		core->GetCommandList()->IASetVertexBuffers(0, 1, &vbView);
+	}
+
+	core->GetCommandList()->IASetIndexBuffer(&ibView);
+	core->GetCommandList()->DrawIndexedInstanced(indexCount, instanceCount, 0, 0, 0);
+}
 
 void Mesh::Release() {
 	if (vertexBuffer) {
 		vertexBuffer->Release();
 		vertexBuffer = nullptr;
+		vbView = {};
 	}
 
 	if (indexBuffer) {
 		indexBuffer->Release();
 		indexBuffer = nullptr;
+		ibView = {};
+		indexCount = 0;
+	}
+
+	if (instanceBuffer) {
+		instanceBuffer->Release();
+		instanceBuffer = nullptr;
+		instanceView = {};
+		instanceCount = 1;
 	}
 }
 

@@ -82,25 +82,45 @@ private:
 		return { inputLayout, 7 };
 	}
 
+	static D3D12_INPUT_LAYOUT_DESC GetInputLayoutInstanced() {
+		static const D3D12_INPUT_ELEMENT_DESC inputLayout[9] = {
+			{ "POSITION" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0},
+			{ "NORMAL" , 0, DXGI_FORMAT_R32G32B32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TANGENT" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "TEXCOORD" , 0, DXGI_FORMAT_R32G32_FLOAT , 0, D3D12_APPEND_ALIGNED_ELEMENT , D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA , 0 },
+			{ "WORLD" , 0, DXGI_FORMAT_R32G32B32A32_FLOAT , 1, 0, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA , 1 },
+			{ "WORLD" , 1, DXGI_FORMAT_R32G32B32A32_FLOAT , 1, 16, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA , 1 },
+			{ "WORLD" , 2, DXGI_FORMAT_R32G32B32A32_FLOAT , 1, 32, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA , 1 },
+			{ "WORLD" , 3, DXGI_FORMAT_R32G32B32A32_FLOAT , 1, 48, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA , 1 },
+			{ "TEXINDEX", 0, DXGI_FORMAT_R32_UINT, 0, offsetof(Vertex, textureIndex), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}
+		};
+
+		return { inputLayout, 9 };
+	}
+
 public:
 	TextureManager& GetTextures() { return textures; }
 	ShaderManager& GetShaders() { return shaders; }
 
 	void Init(Core* core) {
-		shaders.Load(core, "Static", "Shader/Static.hlsl", "Shader/Static.hlsl");
+		shaders.Load(core, "Instanced", "Shader/Instanced.hlsl", "Shader/Pixel.hlsl", 4);
+		psos.CreatePSO(core, "Instanced", shaders.GetVS("Instanced"), shaders.GetPS("Instanced"), GetInputLayoutInstanced());
+
+		shaders.Load(core, "Static", "Shader/Static.hlsl", "Shader/Pixel.hlsl");
 		psos.CreatePSO(core, "Static", shaders.GetVS("Static"), shaders.GetPS("Static"), GetInputLayoutStatic());
 
-		shaders.Load(core, "Skybox", "Shader/Skybox.hlsl", "Shader/Skybox.hlsl");
-		psos.CreatePSO(core, "Skybox", shaders.GetVS("Skybox"), shaders.GetPS("Skybox"), GetInputLayoutStatic());
-
-		shaders.Load(core, "Animated", "Shader/Animated.hlsl", "Shader/Animated.hlsl");
+		shaders.Load(core, "Animated", "Shader/Animated.hlsl", "Shader/Pixel.hlsl");
 		psos.CreatePSO(core, "Animated", shaders.GetVS("Animated"), shaders.GetPS("Animated"), GetInputLayoutAnimated());
+
+		shaders.Load(core, "Skybox", "Shader/Static.hlsl", "Shader/PixelUnshaded.hlsl");
+		psos.CreatePSO(core, "Skybox", shaders.GetVS("Skybox"), shaders.GetPS("Skybox"), GetInputLayoutStatic());
 	}
 
 	void Update(const std::string& var, const void* data) {
 		shaders.Update("Static", var, data);
 		shaders.Update("Animated", var, data);
 		shaders.Update("Skybox", var, data);
+		shaders.Update("Instanced", var, data);
 	}
 
 	void LoadTextures(Core* core, const std::vector<std::string>& textureFilenames) {
@@ -112,12 +132,27 @@ public:
 		Update("ViewProjection", &viewProjection);
 	}
 
-	void CheckHaveTextures(const bool hasTexture, const bool hasNormalMap) {
-		int textureFlag = hasTexture ? 1 : 0;
-		int normalFlag = hasNormalMap ? 1 : 0;
+	void CheckHaveTextures(const std::vector<std::string>& textureFilenames, const std::vector<std::string>& normalTextureFilenames) {
+		int textureFlag = textureFilenames.empty() ? 0 : 1;
+		int normalFlag = normalTextureFilenames.empty() ? 0 : 1;
 
 		Update("hasTexture", &textureFlag);
 		Update("hasNormalMap", &normalFlag);
+	}
+
+	void UpdateTextures(Core* core, const std::vector<std::string>& textureFilenames, const std::vector<std::string>& normalTextureFilenames) {
+		int textureFlag = textureFilenames.empty() ? 0 : 1;
+		int normalFlag = normalTextureFilenames.empty() ? 0 : 1;
+
+		Update("hasTexture", &textureFlag);
+		for (const std::string& textureFilename : textureFilenames) {
+			shaders.UpdateTexturePS(core, textures.Find(textureFilename));
+		}
+
+		Update("hasNormalMap", &normalFlag);
+		for (const std::string& normalTextureFilename : normalTextureFilenames) {
+			shaders.UpdateNormalTexturePS(core, textures.Find(normalTextureFilename));
+		}
 	}
 
 	void UpdateLighting() {
@@ -148,12 +183,9 @@ public:
 		psos.Bind(core, "Skybox");
 
 		UpdateWVP(Matrix::Translate(cameraPos) * Matrix::Scale(skyBoxGameObject.scale), viewProjection);
+		UpdateTextures(core, skyBoxGameObject.textureFilenames, skyBoxGameObject.normalTexturesFilenames);
 		shaders.Apply(core, "Skybox");
-
-		for (const std::string& textureFilename : skyBoxGameObject.textureFilenames) {
-			shaders.UpdateTexturePS(core, textures.Find(textureFilename));
-		}
-
+		
 		Mesh* mesh = meshManager->Get(skyBoxGameObject.meshName);
 
 		if (mesh == nullptr) return;
@@ -169,18 +201,9 @@ public:
 			
 			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
-			CheckHaveTextures(!object.textureFilenames.empty(), !object.normalTexturesFilenames.empty());
-
+			UpdateTextures(core, object.textureFilenames, object.normalTexturesFilenames);
 			shaders.Apply(core, "Static");
-
-			for (const std::string& textureFilename : object.textureFilenames) {
-				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
-			}
-
-			for (const std::string& normalTexturesFilename : object.normalTexturesFilenames) {
-				shaders.UpdateNormalTexturePS(core, textures.Find(normalTexturesFilename));
-			}
-
+			
 			Mesh* mesh = meshManager->Get(object.meshName);
 
 			if (mesh == nullptr) continue;
@@ -196,19 +219,10 @@ public:
 			AnimatedGameObject& object = objects[i];
 			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
-			CheckHaveTextures(!object.textureFilenames.empty(), !object.normalTexturesFilenames.empty());
+			UpdateTextures(core, object.textureFilenames, object.normalTexturesFilenames);
 			UpdateAnimation(object, deltaTime);
-
 			shaders.Apply(core, "Animated");
-
-			for (const std::string& textureFilename : object.textureFilenames) {
-				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
-			}
-
-			for (const std::string& normalTexturesFilename : object.normalTexturesFilenames) {
-				shaders.UpdateNormalTexturePS(core, textures.Find(normalTexturesFilename));
-			}
-
+			
 			Mesh* mesh = meshManager->Get(object.meshName);
 
 			if (mesh == nullptr) continue;
