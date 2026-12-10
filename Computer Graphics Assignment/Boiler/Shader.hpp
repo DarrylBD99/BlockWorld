@@ -83,6 +83,8 @@ public:
 
 	// Write a named variable into whichever constant buffer (vertex / pixel) declares it
 	void Update(const std::string& shaderName, const std::string& variable, const void* data) {
+		if (shaders.find(shaderName) == shaders.end()) return;
+		
 		Shader& shader = shaders.at(shaderName);
 		shader.vsConstantBuffer.Update(variable, data);
 		shader.psConstantBuffer.Update(variable, data);

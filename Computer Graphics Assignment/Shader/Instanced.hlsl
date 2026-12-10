@@ -1,11 +1,9 @@
-Texture2DArray<float4> textures : register(t0);
-SamplerState samplerState : register(s0);
-
 struct VS_INPUT {
     float3 Pos : POSITION;
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
+    float4x4 World : WORLD;
     uint TextureIndex : TEXINDEX;
 };
 
@@ -18,19 +16,18 @@ struct PS_INPUT {
 };
 
 cbuffer PerObject : register(b0) {
-    row_major float4x4 World;
     row_major float4x4 ViewProjection;
 };
 
 PS_INPUT VS(VS_INPUT input) {
     PS_INPUT output;
-    float4 worldPos = mul(World, float4(input.Pos, 1.0));
+    float4 worldPos = mul(input.World, float4(input.Pos, 1.0));
     output.Pos = mul(ViewProjection, worldPos);
     
-    output.Normal = mul((float3x3) World, input.Normal);
+    output.Normal = mul((float3x3) input.World, input.Normal);
     output.Normal = normalize(output.Normal);
 
-    output.Tangent.xyz = mul((float3x3) World, input.Tangent.xyz);
+    output.Tangent.xyz = mul((float3x3) input.World, input.Tangent.xyz);
     output.Tangent.xyz = normalize(output.Tangent.xyz);
     output.Tangent.w = input.Tangent.w;
 
@@ -38,8 +35,4 @@ PS_INPUT VS(VS_INPUT input) {
     output.TextureIndex = input.TextureIndex;
     
     return output;
-}
-
-float4 PS(PS_INPUT input) : SV_Target0 {
-    return textures.Sample(samplerState, float3(input.UV, input.TextureIndex));
 }

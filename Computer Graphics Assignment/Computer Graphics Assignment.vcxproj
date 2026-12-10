@@ -82,7 +82,13 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="Shader\Skybox.hlsl">
+    <None Include="Shader\Instanced.hlsl">
+      <FileType>Document</FileType>
+    </None>
+    <None Include="Shader\Pixel.hlsl">
+      <FileType>Document</FileType>
+    </None>
+    <None Include="Shader\PixelUnshaded.hlsl">
       <FileType>Document</FileType>
     </None>
   </ItemGroup>

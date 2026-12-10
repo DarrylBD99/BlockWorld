@@ -27,17 +27,22 @@ struct AnimatedVertex {
 	unsigned int textureIndex = 0;
 };
 
+struct Instance {
+	Matrix w;
+};
+
 class Mesh {
 private:
 	ID3D12Resource* vertexBuffer = nullptr;
 	ID3D12Resource* indexBuffer = nullptr;
+	ID3D12Resource* instanceBuffer = nullptr;
 
-	D3D12_VERTEX_BUFFER_VIEW vbView;
-	D3D12_INDEX_BUFFER_VIEW  ibView;
+	D3D12_VERTEX_BUFFER_VIEW vbView = {};
+	D3D12_INDEX_BUFFER_VIEW  ibView = {};
+	D3D12_VERTEX_BUFFER_VIEW instanceView = {};
 
-	unsigned int indexCount;
-
-	static void CreateGPUBuffer(ID3D12Resource*& buffer, Core* core, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
+	unsigned int indexCount = 0;
+	unsigned int instanceCount = 1;
 	
 public:
 	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, const float u, const float v, const unsigned int textureIndex = 0);
@@ -50,6 +55,9 @@ public:
 	void Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices);
 	void Init(Core* core, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 	void Init(Core* core, std::vector<AnimatedVertex> vertices, std::vector <unsigned int> indices);
+
+	void AddInstances(Core* core, const void* instances, const int instanceSizeInBytes, const unsigned int numInstances);
+	void AddInstances(Core* core, const std::vector<Instance>& instances);
 
 	void Draw(Core* core) const;
 

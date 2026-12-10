@@ -31,6 +31,9 @@
     <Filter Include="Resource Files\BlockTextures">
       <UniqueIdentifier>{ab248b43-538f-446d-bb12-a7ae4dc88a1d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\Boiler\Buffer">
+      <UniqueIdentifier>{4458f7b2-fa20-4a86-9c78-143dd69ad8a5}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
@@ -118,7 +121,13 @@
     <None Include="Shader\Animated.hlsl">
       <Filter>Source Files\Shader</Filter>
     </None>
-    <None Include="Shader\SkyBox.hlsl">
+    <None Include="Shader\Pixel.hlsl">
+      <Filter>Source Files\Shader</Filter>
+    </None>
+    <None Include="Shader\PixelUnshaded.hlsl">
+      <Filter>Source Files\Shader</Filter>
+    </None>
+    <None Include="Shader\Instanced.hlsl">
       <Filter>Source Files\Shader</Filter>
     </None>
   </ItemGroup>
