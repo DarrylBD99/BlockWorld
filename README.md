@@ -40,10 +40,14 @@
 	- [ ] Main Menu
 	- [ ] Hotbar
 	- [ ] Inventory
-	- [ ] Crosshair
+	- [x] Crosshair
+- [ ] Graphics Stuff
+	- [x] Simple Skybox
+	- [x] Instanced Clouds
+	- [x] Normal Maps
+	- [ ] Drop Shadow
 - [ ] Misc
 	- [ ] Save and Load System
-	- [x] Simple SkyBox
 	- [ ] Surface Feature Generation
 	- [ ] Seeded World Generation
 	- [ ] Demo Video
