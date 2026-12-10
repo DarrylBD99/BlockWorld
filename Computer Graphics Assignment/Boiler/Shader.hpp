@@ -110,6 +110,13 @@ public:
 		core->GetCommandList()->SetGraphicsRootDescriptorTable(2, handle);
 	}
 
+	void UpdateNormalTexturePS(Core* core, int heapOffset) {
+		unsigned int bindPoint = textureBindPoints.at("normalTextures");
+		D3D12_GPU_DESCRIPTOR_HANDLE handle = core->GetDescriptorHeap().GetGPUHandle();
+		handle.ptr = handle.ptr + (UINT64)(heapOffset - bindPoint) * (UINT64)core->GetDescriptorHeap().GetIncrementSize();
+		core->GetCommandList()->SetGraphicsRootDescriptorTable(2, handle);
+	}
+
 	void Release() {
 		for (auto& entry : shaders) {
 			Shader& shader = entry.second;

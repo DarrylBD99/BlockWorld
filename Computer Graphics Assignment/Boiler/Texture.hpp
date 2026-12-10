@@ -70,7 +70,7 @@ public:
 			int channels = 0;
 			int w, h;
 
-			unsigned char* texels = stbi_load(filenames[i].c_str(), &w, &h, &channels, 0);
+			unsigned char* texels = stbi_load(filenames[i].c_str(), &w, &h, &channels, STBI_rgb_alpha);
 			
 			if (width == 0 && height == 0) {
 				width = w;

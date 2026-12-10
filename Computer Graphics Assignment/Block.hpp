@@ -79,6 +79,14 @@ public:
 		"BlockTextures/Glass.png",
 	};
 
+	static inline const std::vector<std::string> normalTextureList = {
+		"BlockTextures/Temp_nh.png",
+		"BlockTextures/Dirt_nh.png",
+		"BlockTextures/GrassSide_nh.png",
+		"BlockTextures/GrassTop_nh.png",
+		"BlockTextures/Glass_nh.png",
+	};
+
 	static inline const Face cubeFaces[6] = {
 		{ Vec3(0, 0, 1), Vec3(0, 1, 0) },   // north
 		{ Vec3(0, 0,-1), Vec3(0, 1, 0) },   // south

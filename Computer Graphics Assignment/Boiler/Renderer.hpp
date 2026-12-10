@@ -20,9 +20,9 @@ private:
 	ShaderManager shaders;
 	TextureManager textures;
 
-	inline static const Vec3 lightDirection = Vec3(0.65f, -0.75f, 0.45f).Normalize();
-	static constexpr float ambientLight = 0.35f;
-	inline static const Color lightColour = Color(0.70f, 0.68f, 0.62f);
+	inline static const Vec3 lightDirection = Vec3(0.65f, 0.75f, -0.45f).Normalize();
+	static constexpr float ambientLight = 0.45f;
+	inline static const Color lightColour = Color(1.0f, 1.0f, 1.0f);
 
 	GameObject skyBoxGameObject = {
 		"SKYBOX",
@@ -112,6 +112,14 @@ public:
 		Update("ViewProjection", &viewProjection);
 	}
 
+	void CheckHaveTextures(const bool hasTexture, const bool hasNormalMap) {
+		int textureFlag = hasTexture ? 1 : 0;
+		int normalFlag = hasNormalMap ? 1 : 0;
+
+		Update("hasTexture", &textureFlag);
+		Update("hasNormalMap", &normalFlag);
+	}
+
 	void UpdateLighting() {
 		Update("lightDirection", &lightDirection);
 		Update("ambientLight", &ambientLight);
@@ -157,16 +165,23 @@ public:
 		psos.Bind(core, "Static");
 
 		for (unsigned int i = 0; i < objects.size(); i++) {
-			UpdateWVP(objects[i].World(), viewProjection);
+			GameObject& object = objects[i];
+			
+			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
+			CheckHaveTextures(!object.textureFilenames.empty(), !object.normalTexturesFilenames.empty());
 
 			shaders.Apply(core, "Static");
 
-			for (const std::string& textureFilename : objects[i].textureFilenames) {
+			for (const std::string& textureFilename : object.textureFilenames) {
 				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
 			}
 
-			Mesh* mesh = meshManager->Get(objects[i].meshName);
+			for (const std::string& normalTexturesFilename : object.normalTexturesFilenames) {
+				shaders.UpdateNormalTexturePS(core, textures.Find(normalTexturesFilename));
+			}
+
+			Mesh* mesh = meshManager->Get(object.meshName);
 
 			if (mesh == nullptr) continue;
 			mesh->Draw(core);
@@ -178,17 +193,23 @@ public:
 		psos.Bind(core, "Animated");
 
 		for (unsigned int i = 0; i < objects.size(); i++) {
-			UpdateWVP(objects[i].World(), viewProjection);
+			AnimatedGameObject& object = objects[i];
+			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
-			UpdateAnimation(objects[i], deltaTime);
+			CheckHaveTextures(!object.textureFilenames.empty(), !object.normalTexturesFilenames.empty());
+			UpdateAnimation(object, deltaTime);
 
 			shaders.Apply(core, "Animated");
 
-			for (const std::string& textureFilename : objects[i].textureFilenames) {
+			for (const std::string& textureFilename : object.textureFilenames) {
 				shaders.UpdateTexturePS(core, textures.Find(textureFilename));
 			}
 
-			Mesh* mesh = meshManager->Get(objects[i].meshName);
+			for (const std::string& normalTexturesFilename : object.normalTexturesFilenames) {
+				shaders.UpdateNormalTexturePS(core, textures.Find(normalTexturesFilename));
+			}
+
+			Mesh* mesh = meshManager->Get(object.meshName);
 
 			if (mesh == nullptr) continue;
 			mesh->Draw(core);

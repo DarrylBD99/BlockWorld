@@ -196,7 +196,7 @@ public:
 	}
 
 	GameObject GetGameObject() {
-		return { name, worldPosition, 1.0f, Block::textureList };
+		return { name, worldPosition, 1.0f, Block::textureList, Block::normalTextureList };
 	}
 
 	void AddCollisionBox(const int x, const int y, const int z, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) const {
@@ -746,6 +746,7 @@ public:
 
 	void Init(Core* core, Renderer* renderer, MeshManager* meshManager, Player* player) {
 		renderer->LoadTextures(core, Block::textureList);
+		renderer->LoadTextures(core, Block::normalTextureList);
 
 		worldGenThread = std::thread(&ChunkGenerator::GenerateWorld, this, player);
 		chunkCreateThread = std::thread(&ChunkGenerator::CreateChunkMesh, this, meshManager);

@@ -53,7 +53,7 @@ public:
 	}
 };
 
-static void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEMLoader::GEMAnimation& gemAnimation, std::vector<AnimatedVertex>& vertices, std::vector<unsigned int>& indices, AnimationInstance& animationInstance, std::vector <std::string>& textureFilenames) {
+static void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEMLoader::GEMAnimation& gemAnimation, std::vector<AnimatedVertex>& vertices, std::vector<unsigned int>& indices, AnimationInstance& animationInstance, std::vector <std::string>& textureFilenames, std::vector <std::string>& normalTextureFilenames) {
 	for (GEMLoader::GEMMesh mesh : meshes) {
 		unsigned int indexBase = (unsigned int)vertices.size();
 
@@ -70,6 +70,7 @@ static void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEM
 		}
 
 		textureFilenames.push_back(mesh.material.find("albedo").getValue());
+		normalTextureFilenames.push_back(mesh.material.find("nh").getValue());
 	}
 
 	animationInstance.Init();
@@ -108,7 +109,7 @@ static void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEM
 	}
 }
 
-static void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames) {
+static void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames, std::vector <std::string>& normalTextureFilenames) {
 	for (GEMLoader::GEMMesh mesh : meshes) {
 		unsigned int indexBase = (unsigned int)vertices.size();
 
@@ -126,6 +127,7 @@ static void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vecto
 		}
 
 		textureFilenames.push_back(mesh.material.find("albedo").getValue());
+		normalTextureFilenames.push_back(mesh.material.find("nh").getValue());
 	}
 }
 
@@ -225,14 +227,16 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	std::vector<unsigned int> pigIndices;
 	AnimationInstance pigAnimation;
 	std::vector <std::string> pigTextures;
+	std::vector <std::string> pigNormalTextures;
 
-	GetMeshData(pigMeshes, pigAnimationGEM, pigVertices, pigIndices, pigAnimation, pigTextures);
+	GetMeshData(pigMeshes, pigAnimationGEM, pigVertices, pigIndices, pigAnimation, pigTextures, pigNormalTextures);
 
 	Mesh* pig = meshManager.Add(&core, "PIG", pigVertices, pigIndices);
 	renderer.LoadTextures(&core, pigTextures);
-	
+	renderer.LoadTextures(&core, pigNormalTextures);
+
 	std::vector<AnimatedGameObject> animatedObjects = {
-		//{ "PIG", Vec3(0, (float)Chunk::GetSurfaceHeight(0, 0), 0), 0.01f, pigTextures, pigAnimation, "run forward"},
+		{ "PIG", Vec3(0, (float)Chunk::GetSurfaceHeight(0, 0), 0), 0.01f, pigTextures, pigNormalTextures, pigAnimation, "run forward"},
 	};
 
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);

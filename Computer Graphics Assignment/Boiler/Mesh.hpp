@@ -110,6 +110,7 @@ struct GameObject {
 	float scale = 1.0f;
 
 	std::vector<std::string> textureFilenames;
+	std::vector<std::string> normalTexturesFilenames;
 	
 	Matrix World() const {
 		return Matrix::Translate(position.x, position.y, position.z) * Matrix::Scale(scale);
@@ -122,9 +123,9 @@ struct AnimatedGameObject {
 	float scale = 1.0f;
 
 	std::vector<std::string> textureFilenames;
+	std::vector<std::string> normalTexturesFilenames;
 
 	AnimationInstance animationInstance;
-
 	std::string currentAnimation;
 
 	Matrix World() const {

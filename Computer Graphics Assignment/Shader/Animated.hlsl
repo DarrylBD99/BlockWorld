@@ -1,4 +1,7 @@
+#define PI 3.1415926538
+
 Texture2DArray<float4> textures : register(t0);
+Texture2DArray<float4> normalTextures : register(t1);
 SamplerState samplerState : register(s0);
 
 struct VS_INPUT {
@@ -24,10 +27,10 @@ cbuffer PerObject : register(b0) {
     row_major float4x4 World;
     row_major float4x4 ViewProjection;
     row_major float4x4 Bones[256];
-};
-
-cbuffer Lighting : register(b0)
-{
+    
+    int hasTexture;
+    int hasNormalMap;
+    
     float3 lightDirection;
     float1 ambientLight;
     float4 lightColour;
@@ -64,14 +67,23 @@ PS_INPUT VS(VS_INPUT input) {
 }
 
 float4 PS(PS_INPUT input) : SV_Target0 {
-    float3 N = normalize(input.Normal);
-    float3 L = -lightDirection; //surface -> light
-    
-    float diffuse = saturate(dot(N, L));
-
-    float4 albedo = textures.Sample(samplerState, float3(input.UV, input.TextureIndex));
+    float4 albedo = hasTexture ? textures.Sample(samplerState, float3(input.UV, input.TextureIndex)) : float4(1.0f, 1.0f, 1.0f, 1.0f);
     clip(albedo.a - 0.5f);
     
-    float3 colour = albedo.rgb * (ambientLight + diffuse * lightColour.rgb);
+    float3 normal = normalize(input.Normal);
+    float3 tangent = normalize(input.Tangent.xyz);
+    float3 binormal = normalize(cross(input.Normal, tangent));
+    binormal = input.Tangent.w * binormal;
+    
+    float3x3 TBN = float3x3(tangent, binormal, normal);
+    
+    float3 normapMap = hasNormalMap ? normalTextures.Sample(samplerState, float3(input.UV, input.TextureIndex)).rgb : float3(0.5f, 0.5f, 1.0f);
+    normapMap = normapMap * 2.0f - 1.0f;
+    
+    float3 light = mul(normalize(lightDirection), transpose(TBN));
+    float3 ambient = albedo.rgb * ambientLight;
+    float3 diffuse = (albedo.rgb / PI) * dot(normapMap, light) * lightColour.rgb;
+    
+    float3 colour = ambient + diffuse;
     return float4(colour, 1.0f);
 }
