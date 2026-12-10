@@ -13,6 +13,7 @@
 #include <vector>
 #include <span>
 #include <string>
+#include <random>
 
 class Renderer {
 private:
@@ -23,10 +24,11 @@ private:
 	inline static const Vec3 lightDirection = Vec3(0.65f, 0.75f, -0.45f).Normalize();
 	static constexpr float ambientLight = 0.45f;
 	inline static const Color lightColour = Color(1.0f, 1.0f, 1.0f);
+	static constexpr unsigned int cloudCount = 20;
 
 	GameObject skyBoxGameObject = {
 		"SKYBOX",
-		{},
+		{0.0f},
 		1000.0f,
 		{
 			"Models/Textures/SkyBox_North.png",   // north
@@ -36,6 +38,10 @@ private:
 			"Models/Textures/SkyBox_Top.png",     // top
 			"Models/Textures/SkyBox_Bottom.png"   // bottom
 		}
+	};
+
+	GameObject cloudGameObject = {
+		"CLOUD"
 	};
 
 	static inline const Vec3 skyboxNormals[6] = {
@@ -132,14 +138,6 @@ public:
 		Update("ViewProjection", &viewProjection);
 	}
 
-	void CheckHaveTextures(const std::vector<std::string>& textureFilenames, const std::vector<std::string>& normalTextureFilenames) {
-		int textureFlag = textureFilenames.empty() ? 0 : 1;
-		int normalFlag = normalTextureFilenames.empty() ? 0 : 1;
-
-		Update("hasTexture", &textureFlag);
-		Update("hasNormalMap", &normalFlag);
-	}
-
 	void UpdateTextures(Core* core, const std::vector<std::string>& textureFilenames, const std::vector<std::string>& normalTextureFilenames) {
 		int textureFlag = textureFilenames.empty() ? 0 : 1;
 		int normalFlag = normalTextureFilenames.empty() ? 0 : 1;
@@ -167,18 +165,68 @@ public:
 	}
 
 	void CreateSkyBox(Core* core, MeshManager* meshManager) {
-		std::vector<Vertex> vertices;
-		std::vector<unsigned int> indices;
+		// Create Basic Sky Box
+		std::vector<Vertex> skyBoxVertices;
+		std::vector<unsigned int> skyBoxIndices;
 
 		for (unsigned int i = 0; i < 6; i++) {
-			Mesh::CreatePlane(vertices, indices, skyboxNormals[i ^ 1], skyboxUp[i], skyboxNormals[i] * 0.5, 1.0f, 1.0f, i);
+			Mesh::CreatePlane(skyBoxVertices, skyBoxIndices, skyboxNormals[i ^ 1], skyboxUp[i], skyboxNormals[i] * 0.5, 1.0f, 1.0f, i);
 		}
 
 		LoadTextures(core, skyBoxGameObject.textureFilenames);
-		Mesh* mesh = meshManager->Add(core, "SKYBOX", vertices, indices);
+		meshManager->Add(core, skyBoxGameObject.meshName, skyBoxVertices, skyBoxIndices);
+
+		// Create Clouds with mesh instancing
+		std::vector<Vertex> cloudVertices;
+		std::vector<unsigned int> cloudIndices;
+		
+		Mesh::CreateCube(cloudVertices, cloudIndices, 1.0f);
+		
+		std::mt19937 rng(std::random_device{}());
+		std::vector<Instance> cloudInstances;
+
+		// Cloud distribution
+		std::uniform_real_distribution<float> cloudPosition(-200.0f, 200.0f);
+		std::uniform_real_distribution<float> cloudHeight(300.0f, 350.0f);
+		std::uniform_real_distribution<float> cloudScale(20.0f, 40.0f);
+		std::uniform_real_distribution<float> cloudScaleVertical(5.0f, 8.0f);
+
+		for (unsigned int i = 0; i < cloudCount; i++) {
+			Matrix translate = Matrix::Translate(cloudPosition(rng), cloudHeight(rng), cloudPosition(rng));
+			Matrix scale = Matrix::Scale(cloudScale(rng), cloudScaleVertical(rng), cloudScale(rng));
+
+			cloudInstances.push_back({ translate * scale });
+		}
+
+		meshManager->Add(core, cloudGameObject.meshName, cloudVertices, cloudIndices, cloudInstances);
+	}
+
+	void DrawInstanced(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
+		core->BeginRenderPass();
+		psos.Bind(core, "Instanced");
+
+		for (unsigned int i = 0; i < objects.size(); i++) {
+			GameObject& object = objects[i];
+
+			UpdateWVP(object.World(), viewProjection);
+			UpdateLighting();
+			UpdateTextures(core, object.textureFilenames, object.normalTexturesFilenames);
+			shaders.Apply(core, "Instanced");
+
+			Mesh* mesh = meshManager->Get(object.meshName);
+
+			if (mesh == nullptr) continue;
+			mesh->Draw(core);
+		}
 	}
 
 	void DrawSkyBox(Core* core, MeshManager* meshManager, const Matrix& viewProjection, const Vec3& cameraPos) {
+		cloudGameObject.position.x = cameraPos.x;
+		cloudGameObject.position.z = cameraPos.z;
+		std::span<GameObject> cloudSpan = { &cloudGameObject, 1 };
+
+		DrawInstanced(core, meshManager, cloudSpan, viewProjection);
+		
 		core->BeginRenderPass();
 		psos.Bind(core, "Skybox");
 

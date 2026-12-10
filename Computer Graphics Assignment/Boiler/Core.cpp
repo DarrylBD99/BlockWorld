@@ -365,6 +365,8 @@ ID3D12GraphicsCommandList4* Core::GetCommandList() const {
 
 
 void Core::CreateGPUBuffer(ID3D12Resource*& buffer, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState) {
+	if (buffer != nullptr) buffer->Release();
+	
 	D3D12_HEAP_PROPERTIES heapprops = {};
 	heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
 	heapprops.CreationNodeMask = 1;

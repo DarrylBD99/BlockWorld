@@ -49,7 +49,7 @@ public:
 	static Vertex AddVertex(const Vec3& position, const Vec3& normal, const Vec3& tangent, const float u, const float v, const unsigned int textureIndex = 0);
 
 	static void CreatePlane(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, Vec3 normal, Vec3 up, const Vec3& centerPos, const float sizeX, const float sizeY, const unsigned int textureIndex = 0);
-	//static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const float size, const Vec3& offset = {}, const unsigned int textureIndex = 0);
+	static void CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const float size, const Vec3& offset = {}, const unsigned int textureIndex = 0);
 	//static void CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset = {});
 
 	void Init(Core* core, const void* vertices, const int vertexSizeInBytes, const unsigned int numVertices, const unsigned int* indices, const unsigned int numIndices);
@@ -89,7 +89,9 @@ private:
 public:
 	//Mesh* CreateCube(Core* core);
 	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
+	Mesh* Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices, const std::vector<Instance>& instances);
 	Mesh* Add(Core* core, const std::string& name, const std::vector<AnimatedVertex>& vertices, const std::vector<unsigned int>& indices);
+	
 	void AddDeferred(const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
 
 	Mesh* Get(const std::string& name) {

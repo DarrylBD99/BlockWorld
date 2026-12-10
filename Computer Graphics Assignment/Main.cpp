@@ -308,8 +308,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		core.BeginFrame();
 
 		renderer.DrawAnimated(&core, &meshManager, animatedObjects, viewProjection, deltaTime);
-		renderer.DrawSkyBox(&core, &meshManager, viewProjection, player.GetCameraPos());
 		chunkGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
+		renderer.DrawSkyBox(&core, &meshManager, viewProjection, player.GetCameraPos());
 
 		core.FinishFrame();
 	}
