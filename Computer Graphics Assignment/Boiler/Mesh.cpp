@@ -36,15 +36,15 @@ void Mesh::CreatePlane(std::vector<Vertex>& vertices, std::vector<unsigned int>&
 	indices.push_back(baseIndex + 3);
 }
 
-//void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const float size, const Vec3& offset, const unsigned int textureIndex) {
-//	CreatePlane(vertices, indices, Vec3( 0, 0, 1), Vec3(0, 1, 0), offset + Vec3( 0, 0, size * 0.5), size, size, textureIndex); // North
-//	CreatePlane(vertices, indices, Vec3( 0, 0,-1), Vec3(0, 1, 0), offset + Vec3( 0, 0,-size * 0.5), size, size, textureIndex); // South
-//	CreatePlane(vertices, indices, Vec3( 1, 0, 0), Vec3(0, 1, 0), offset + Vec3( size * 0.5, 0, 0), size, size, textureIndex); // West
-//	CreatePlane(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset + Vec3(-size * 0.5, 0, 0), size, size, textureIndex); // East
-//	CreatePlane(vertices, indices, Vec3( 0, 1, 0), Vec3(0, 0, 1), offset + Vec3( 0, size * 0.5, 0), size, size, textureIndex); // Top
-//	CreatePlane(vertices, indices, Vec3( 0,-1, 0), Vec3(0, 0, 1), offset + Vec3( 0,-size * 0.5, 0), size, size, textureIndex); // Bottom
-//}
-//
+void Mesh::CreateCube(std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const float size, const Vec3& offset, const unsigned int textureIndex) {
+	CreatePlane(vertices, indices, Vec3( 0, 0, 1), Vec3(0, 1, 0), offset + Vec3( 0, 0, size * 0.5), size, size, textureIndex); // North
+	CreatePlane(vertices, indices, Vec3( 0, 0,-1), Vec3(0, 1, 0), offset + Vec3( 0, 0,-size * 0.5), size, size, textureIndex); // South
+	CreatePlane(vertices, indices, Vec3( 1, 0, 0), Vec3(0, 1, 0), offset + Vec3( size * 0.5, 0, 0), size, size, textureIndex); // West
+	CreatePlane(vertices, indices, Vec3(-1, 0, 0), Vec3(0, 1, 0), offset + Vec3(-size * 0.5, 0, 0), size, size, textureIndex); // East
+	CreatePlane(vertices, indices, Vec3( 0, 1, 0), Vec3(0, 0, 1), offset + Vec3( 0, size * 0.5, 0), size, size, textureIndex); // Top
+	CreatePlane(vertices, indices, Vec3( 0,-1, 0), Vec3(0, 0, 1), offset + Vec3( 0,-size * 0.5, 0), size, size, textureIndex); // Bottom
+}
+
 //void Mesh::CreateSphere(const int rings, const int segments, const float radius, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, const Vec3& offset) {
 //	for (int lat = 0; lat <= rings; lat++) {
 //		float theta = lat * float(M_PI) / rings;
@@ -108,7 +108,7 @@ void Mesh::AddInstances(Core* core, const void* instances, const int instanceSiz
 	unsigned int instanceSize = numInstances * instanceSizeInBytes;
 	instanceCount = numInstances;
 
-	core->CreateGPUBuffer(vertexBuffer, instances, instanceSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+	core->CreateGPUBuffer(instanceBuffer, instances, instanceSize, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
 	instanceView.BufferLocation = instanceBuffer->GetGPUVirtualAddress();
 	instanceView.StrideInBytes = instanceSizeInBytes;
 	instanceView.SizeInBytes = numInstances * instanceSizeInBytes;
@@ -175,6 +175,14 @@ Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<Ve
 
 	return &m;
 }
+
+Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices, const std::vector<Instance>& instances) {
+	Mesh* m = Add(core, name, vertices, indices);
+	m->AddInstances(core, instances);
+
+	return m;
+}
+
 
 Mesh* MeshManager::Add(Core* core, const std::string& name, const std::vector<AnimatedVertex>& vertices, const std::vector<unsigned int>& indices) {
 	auto it = meshes.find(name);

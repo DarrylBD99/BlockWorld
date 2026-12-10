@@ -3,7 +3,7 @@ struct VS_INPUT {
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
-    float4x4 World : WORLD;
+    row_major float4x4 World : WORLD;
     uint TextureIndex : TEXINDEX;
 };
 
@@ -16,12 +16,14 @@ struct PS_INPUT {
 };
 
 cbuffer PerObject : register(b0) {
+    row_major float4x4 World;
     row_major float4x4 ViewProjection;
 };
 
 PS_INPUT VS(VS_INPUT input) {
     PS_INPUT output;
     float4 worldPos = mul(input.World, float4(input.Pos, 1.0));
+    worldPos = mul(World, worldPos);
     output.Pos = mul(ViewProjection, worldPos);
     
     output.Normal = mul((float3x3) input.World, input.Normal);
