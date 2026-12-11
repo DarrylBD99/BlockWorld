@@ -18,6 +18,8 @@ struct PhysicsBody {
 	Vec3 velocity = {};
 	Vec3 previousPosition = {};
 	Vec3 targetPosition = {};
+
+	bool disabled = false;
 };
 
 class PhysicsEngine {
@@ -200,6 +202,8 @@ public:
 
 			for (auto& entry : bodies) {
 				PhysicsBody& body = entry.second;
+
+				if (body.disabled) continue;
 
 				body.previousPosition = body.targetPosition;
 				

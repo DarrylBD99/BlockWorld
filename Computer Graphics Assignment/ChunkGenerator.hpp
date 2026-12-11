@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Chunk.hpp"
+#include "Pig.hpp"
 #include "Player.hpp"
 
 #include <vector>
@@ -8,6 +9,9 @@
 #include <unordered_set>
 #include <atomic>
 #include <queue>
+
+#include <random>
+#include <cstdint>
 
 #include <fstream>
 #include <filesystem>
@@ -29,21 +33,57 @@ private:
 
 	std::atomic<bool> threadKill = false;
 	std::deque<Chunk*> chunkQueue;
+	std::deque<Vec3> pigQueue;
 	std::unordered_set<Chunk*> queuedChunks;
+	std::unordered_set<ChunkCoord> activeChunks;
+
 	std::mutex chunkMutex;
 	std::condition_variable chunkCV;
+
+	std::mutex pigMutex;
+	static constexpr float pigChunkChance = 0.15f;
 
 	ChunkList* chunkList;
 
 public:
-	std::unordered_set<ChunkCoord> activeChunks;
+	void SpawnPigs(PigSpawner* pigSpawner, PhysicsEngine* physicsEngine) {
+		if (pigSpawner == nullptr) return;
+
+		while (!pigQueue.empty()) {
+			std::lock_guard<std::mutex> lock(pigMutex);
+			if (pigQueue.empty()) return;
+
+			Vec3 pos = pigQueue.front();
+			pigSpawner->CreatePigAtPosition(pos.x, pos.z, physicsEngine);
+			pigQueue.pop_front();
+		}
+	}
+
+	void GetPigPositions(const Vec3& chunkPos) {
+		std::seed_seq seed{ int(chunkPos.x), int(chunkPos.z) };
+		std::mt19937 rng(seed);
+
+		if (std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) > pigChunkChance) return;
+		unsigned int pigCount = std::uniform_int_distribution<unsigned int>(1, 4)(rng);
+		
+		std::uniform_real_distribution<float> offset(0.5f, Chunk::CHUNK_SIZE - 0.5f);
+		
+		for (unsigned int i = 0; i < pigCount; i++) {
+			std::lock_guard<std::mutex> lock(pigMutex);
+			pigQueue.push_back(chunkPos + Vec3{ offset(rng), offset(rng), offset(rng) });
+		}
+
+	}
 
 	bool LoadChunkFromCache(const ChunkCoord& chunkCoord) {
-		auto it = cachedChunks.find(chunkCoord);
-		if (it == cachedChunks.end()) return false;
+		auto it_chunk = chunkList->chunks.find(chunkCoord);
+		if (it_chunk == chunkList->chunks.end()) return false;
+
+		auto it_cached = cachedChunks.find(chunkCoord);
+		if (it_cached == cachedChunks.end()) return false;
 
 		activeChunks.emplace(chunkCoord);
-		cachedChunks.erase(it);
+		cachedChunks.erase(it_cached);
 
 		return true;
 	}
@@ -59,7 +99,8 @@ public:
 			chunkQueue.pop_front();
 			queuedChunks.erase(chunk);
 
-			ChunkCoord chunkCoord = chunkList->GetChunkCoord(chunk->GetChunkWorldPosition());
+			Vec3 chunkWorldPos = chunk->GetChunkWorldPosition();
+			ChunkCoord chunkCoord = chunkList->GetChunkCoord(chunkWorldPos);
 
 			chunk->UpdateMeshData(meshManager);
 			activeChunks.emplace(chunkCoord);
@@ -75,10 +116,13 @@ public:
 		if (!inserted) return;
 
 		Chunk& chunk = it_chunk->second;
+		Vec3 chunkWorldPos = chunk.GetChunkWorldPosition();
 
 		if (!LoadChunkFromDisk(chunkCoord, &chunk)) {
 			chunk.InitChunk(chunkX, chunkZ);
 		}
+
+		GetPigPositions(chunk.GetChunkWorldPosition());
 
 		for (unsigned int i = 0; i < 4; i++) {
 			Vec3 neighborOffset = Block::cubeFaces[i].normal;
