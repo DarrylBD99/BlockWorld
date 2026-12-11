@@ -33,7 +33,7 @@
 	- [x] Place Block
 	- [ ] Inventory
 - [ ] Pigs
-	- [ ] Spawning
+	- [x] Spawning
 	- [x] Animation
 	- [ ] Hit
 - [ ] UI
