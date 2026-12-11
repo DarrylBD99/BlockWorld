@@ -166,6 +166,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 	renderer.Init(&core);
 	renderer.CreateSkyBox(&core, &meshManager);
 
+	physicsEngine.Init(&core);
+
 	// Pig
 	std::vector<GEMLoader::GEMMesh> pigMeshes;
 	GEMLoader::GEMAnimation pigAnimationGEM;
