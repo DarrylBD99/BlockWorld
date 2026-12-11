@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Boiler/Physics.hpp"
+#include "Boiler/CollisionBox.hpp"
 
 #include <cstdint>
 #include <vector>

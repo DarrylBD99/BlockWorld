@@ -1,6 +1,6 @@
 #pragma once
 #include "Boiler/Math.h"
-#include "Boiler/Physics.hpp"
+#include "Physics.hpp"
 
 #include <string>
 
@@ -35,13 +35,6 @@ public:
 		return worldPosition;
 	}
 
-	void AddVelocity(PhysicsEngine* physicsEngine, Vec3& velocity) {
-		PhysicsBody* physicsBody = physicsEngine->GetPhysicsBody(physicsBodyName);		
-		
-		physicsBody->position += velocity;
-		UpdateWorldPosition(physicsEngine);
-	}
-
 	void UpdateWorldPosition(PhysicsEngine* physicsEngine) {
 		worldPosition = physicsEngine->GetPosition(physicsBodyName);
 	}
@@ -52,8 +45,8 @@ public:
 		return Matrix::LookatMatrix(cameraPos, cameraPos + lookingDirection, Vec3(0, 1, 0));
 	}
 
-	PhysicsBody* GetPhysicsBody(PhysicsEngine* physicsEngine) const {
-		return physicsEngine->GetPhysicsBody(physicsBodyName);
+	void SetVelocity(PhysicsEngine* physicsEngine, const Vec3& velocity) {
+		physicsEngine->SetMovementVelocity(physicsBodyName, velocity);
 	}
 
 	void Init(const Vec3& position, PhysicsEngine* physicsEngine, const unsigned int chunkSize) {

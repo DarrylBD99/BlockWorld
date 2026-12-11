@@ -30,6 +30,7 @@ private:
 		"SKYBOX",
 		{0.0f},
 		1000.0f,
+		0.0f,
 		{
 			"Models/Textures/SkyBox_North.png",   // north
 			"Models/Textures/SkyBox_South.png",   // south
