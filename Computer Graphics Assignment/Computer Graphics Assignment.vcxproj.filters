@@ -31,9 +31,6 @@
     <Filter Include="Resource Files\BlockTextures">
       <UniqueIdentifier>{ab248b43-538f-446d-bb12-a7ae4dc88a1d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\Boiler\Buffer">
-      <UniqueIdentifier>{4458f7b2-fa20-4a86-9c78-143dd69ad8a5}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
@@ -98,9 +95,6 @@
     <ClInclude Include="Block.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Boiler\Physics.hpp">
-      <Filter>Header Files\Boiler</Filter>
-    </ClInclude>
     <ClInclude Include="Boiler\Mesh.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
@@ -109,6 +103,18 @@
     </ClInclude>
     <ClInclude Include="Boiler\UserInterface.hpp">
       <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Pig.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Boiler\CollisionBox.hpp">
+      <Filter>Header Files\Boiler</Filter>
+    </ClInclude>
+    <ClInclude Include="ChunkGenerator.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Physics.hpp">
+      <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

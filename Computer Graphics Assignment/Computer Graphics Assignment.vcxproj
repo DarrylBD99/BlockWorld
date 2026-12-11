@@ -29,13 +29,13 @@
   <ItemGroup>
     <ClInclude Include="Block.hpp" />
     <ClInclude Include="Boiler\Animation.hpp" />
+    <ClInclude Include="Boiler\CollisionBox.hpp" />
     <ClInclude Include="Boiler\ConstantBuffer.hpp" />
     <ClInclude Include="Boiler\Core.hpp" />
     <ClInclude Include="Boiler\db_perlin.hpp" />
     <ClInclude Include="Boiler\GEMLoader.h" />
     <ClInclude Include="Boiler\Math.h" />
     <ClInclude Include="Boiler\Mesh.hpp" />
-    <ClInclude Include="Boiler\Physics.hpp" />
     <ClInclude Include="Boiler\Pipeline.hpp" />
     <ClInclude Include="Boiler\Renderer.hpp" />
     <ClInclude Include="Boiler\Shader.hpp" />
@@ -44,6 +44,9 @@
     <ClInclude Include="Boiler\UserInterface.hpp" />
     <ClInclude Include="Boiler\Window.hpp" />
     <ClInclude Include="Chunk.hpp" />
+    <ClInclude Include="ChunkGenerator.hpp" />
+    <ClInclude Include="Physics.hpp" />
+    <ClInclude Include="Pig.hpp" />
     <ClInclude Include="Player.hpp" />
   </ItemGroup>
   <ItemGroup>

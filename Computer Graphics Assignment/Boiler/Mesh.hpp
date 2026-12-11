@@ -62,7 +62,6 @@ public:
 	void Draw(Core* core) const;
 
 	void Release();
-	void ReleaseDeferred(Core* core);
 };
 
 #include <queue>
@@ -118,6 +117,7 @@ struct GameObject {
 	const std::string meshName;
 	Vec3 position;
 	float scale = 1.0f;
+	float yaw = 0.0f;
 
 	std::vector<std::string> textureFilenames;
 	std::vector<std::string> normalTexturesFilenames;
@@ -131,6 +131,7 @@ struct AnimatedGameObject {
 	const std::string meshName;
 	Vec3 position;
 	float scale = 1.0f;
+	float yaw = 0.0f;
 
 	std::vector<std::string> textureFilenames;
 	std::vector<std::string> normalTexturesFilenames;
