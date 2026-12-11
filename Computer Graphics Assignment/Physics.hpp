@@ -15,6 +15,8 @@ struct PhysicsBody {
 	CollisionBox collisionBox = {};
 
 	Vec3 velocity = {};
+	Vec3 previousPosition = {};
+	Vec3 targetPosition = {};
 };
 
 class PhysicsEngine {
@@ -51,6 +53,8 @@ public:
 
 		PhysicsBody& body = it->second;
 		body.position = position;
+		body.previousPosition = position;
+		body.targetPosition = position;
 		body.collisionBox = { collisionSize, collisionOffset };
 		return true;
 	}
@@ -138,7 +142,7 @@ public:
 			const CollisionBox collisionBox = collisionBoxes.front();
 			const Vec3 blockPos = blockPositions.front();
 
-			CheckCollision(physicsBody->position, blockPos, physicsBody->collisionBox, collisionBox, &displacement);
+			CheckCollision(physicsBody->targetPosition, blockPos, physicsBody->collisionBox, collisionBox, &displacement);
 
 			collisionBoxes.pop();
 			blockPositions.pop();
@@ -179,6 +183,7 @@ public:
 		body->velocity.y = jumpForce;
 	}
 
+	// Purpose is to prevent clipping issues
 	void PhysicsUpdate(ChunkList* chunkList, const float& deltaTime) {
 		if (chunkList == nullptr || deltaTime <= 0.0f) return;
 
@@ -191,8 +196,10 @@ public:
 			for (auto& entry : bodies) {
 				PhysicsBody& body = entry.second;
 
+				body.previousPosition = body.targetPosition;
+				
 				// Do not move in an unloaded chunk
-				if (chunkList->GetChunk(chunkList->GetChunkCoord(body.position)) == nullptr) {
+				if (chunkList->GetChunk(chunkList->GetChunkCoord(body.targetPosition)) == nullptr) {
 					body.velocity = {};
 					continue;
 				}
@@ -205,8 +212,17 @@ public:
 				Vec3 displacement = body.velocity * physicsDeltaTime;
 
 				UpdateChunkCollision(chunkList, &body, displacement);
-				body.position += displacement;
+				body.targetPosition = body.previousPosition + displacement;
 			}
+		}
+
+		// Lerp Position to match frame rate
+		float time = deltaTimeCounter / physicsDeltaTime;
+
+		for (auto& entry : bodies) {
+			PhysicsBody& body = entry.second;
+
+			body.position = lerp(body.previousPosition, body.targetPosition, time);
 		}
 	}
 };
