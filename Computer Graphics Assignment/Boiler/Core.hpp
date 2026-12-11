@@ -152,4 +152,6 @@ public:
 	ID3D12RootSignature* GetRootSignature() const;
 	int GetFrameIndex() const;
 	DescriptorHeap& GetDescriptorHeap() { return srvHeap; }
+
+	int GetRefreshRate() const;
 };

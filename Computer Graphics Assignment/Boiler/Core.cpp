@@ -663,3 +663,11 @@ int Core::GetFrameIndex() const {
 ID3D12RootSignature* Core::GetRootSignature() const {
 	return rootSignature;
 }
+
+int Core::GetRefreshRate() const {
+	DEVMODE dm = {};
+	dm.dmSize = sizeof(DEVMODE);
+	if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm))
+		return dm.dmDisplayFrequency;
+	return -1;
+}

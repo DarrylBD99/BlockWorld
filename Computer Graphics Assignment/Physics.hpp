@@ -8,6 +8,7 @@
 
 #include "Boiler/Math.h"
 #include "Boiler/CollisionBox.hpp"
+#include "Boiler/Core.hpp"
 #include "Chunk.hpp"
 
 struct PhysicsBody {
@@ -34,7 +35,7 @@ private:
 
 	float deltaTimeCounter = 0.0f;
 
-	static constexpr float physicsDeltaTime = 1.0f / 60.0f;
+	inline static float physicsDeltaTime = 1.0f / 60.0f;
 	static constexpr float gravity = -24.0f;
 	static constexpr float jumpForce = 8.4f;
 	static constexpr float maxFall = -18.0f;
@@ -47,6 +48,10 @@ private:
 	}
 
 public:
+	void Init(Core* core) {
+		physicsDeltaTime = 1.0f / float(core->GetRefreshRate());
+	}
+
 	bool CreatePhysicsBody(const std::string& name, const Vec3& position, const Vec3& collisionSize, const Vec3& collisionOffset = {}) {
 		auto [it, inserted] = bodies.try_emplace(name);
 		if (!inserted) return false;
