@@ -13,8 +13,8 @@
 #include <vector>
 #include <cmath>
 #include <string>
-#include <unordered_set>
-#include <unordered_map>
+#include <set>
+#include <map>
 #include <queue>
 #include <cstring>
 
@@ -306,6 +306,12 @@ struct ChunkCoord {
 
 	bool operator==(const ChunkCoord&) const = default;
 
+	bool operator<(const ChunkCoord& other) const noexcept {
+		if (x != other.x) return x < other.x;
+
+		return z < other.z;
+	}
+
 	bool IsWithinDistance(const int targetX, const  int targetZ, const unsigned int distance) const {
 		int dx = x - targetX;
 		int dz = z - targetZ;
@@ -327,8 +333,8 @@ struct std::hash<ChunkCoord> {
 
 class ChunkList {
 public:
-	std::unordered_map<ChunkCoord, Chunk> chunks;
-	std::unordered_set<ChunkCoord> dirtyChunks;
+	std::map<ChunkCoord, Chunk> chunks;
+	std::set<ChunkCoord> dirtyChunks;
 
 	Vec3 GetChunkPos(const Vec3& worldPosition, const ChunkCoord& chunkCoord) const {
 		Vec3 chunkPos = worldPosition.Floor();
