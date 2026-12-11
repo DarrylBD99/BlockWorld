@@ -98,19 +98,25 @@ public:
 		animations[name].CalcFrame(t, frame, interpolationFact);
 	}
 
-	Matrix InterpolateBoneToGlobal(std::string name, Matrix* matrices, int baseFrame, float
-		interpolationFact, int boneIndex) {
-		return animations[name].InterpolateBoneToGlobal(matrices, baseFrame,
-			interpolationFact, &skeleton, boneIndex);
-	}
-
 	void CalcFinalTransforms(Matrix* matrices) {
 		for (unsigned int i = 0; i < GetBoneSize(); i++) {
 			matrices[i] = matrices[i] * skeleton.bones[i].offset * skeleton.globalInverse;
 		}
 	}
 
-	AnimationSequence GetAnimationSequence(const std::string& animName) {
+	void UpdateAnimation(const std::string& name, const float t, Matrix* matrices) {
+		AnimationSequence& sequence = animations[name];
+		int frame = 0;
+		float interpolationFact = 0.0f;
+		sequence.CalcFrame(t, frame, interpolationFact);
+
+		for (unsigned int i = 0; i < GetBoneSize(); i++) {
+			matrices[i] = sequence.InterpolateBoneToGlobal(matrices, frame, interpolationFact, &skeleton, i);
+		}
+		CalcFinalTransforms(matrices);
+	}
+
+	AnimationSequence& GetAnimationSequence(const std::string& animName) {
 		return animations[animName];
 	}
 };
@@ -143,7 +149,7 @@ public:
 		return t > animation->GetAnimationSequence(currentAnimation).Duration();
 	}
 
-	void Update(std::string name, float dt) {
+	void Update(const std::string& name, const float dt) {
 		if (name == currentAnimation) {
 			t += dt;
 		} else {
@@ -153,12 +159,6 @@ public:
 
 		if (AnimationFinished() == true) { ResetAnimationTime(); }
 		
-		int frame = 0;
-		float interpolationFact = 0;
-		animation->CalcFrame(name, t, frame, interpolationFact);
-		for (unsigned int i = 0; i < animation->GetBoneSize(); i++) {
-			matrices[i] = animation->InterpolateBoneToGlobal(name, matrices, frame, interpolationFact, i);
-		}
-		animation->CalcFinalTransforms(matrices);
+		animation->UpdateAnimation(name, t, matrices);
 	}
 };

@@ -33,6 +33,7 @@
     <ClInclude Include="Boiler\ConstantBuffer.hpp" />
     <ClInclude Include="Boiler\Core.hpp" />
     <ClInclude Include="Boiler\db_perlin.hpp" />
+    <ClInclude Include="Boiler\GEMImport.hpp" />
     <ClInclude Include="Boiler\GEMLoader.h" />
     <ClInclude Include="Boiler\Math.h" />
     <ClInclude Include="Boiler\Mesh.hpp" />

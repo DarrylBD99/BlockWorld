@@ -266,9 +266,11 @@ public:
 
 		for (unsigned int i = 0; i < objects.size(); i++) {
 			AnimatedGameObject& object = objects[i];
+			if (!object.visible) continue;
+
 			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
-			UpdateTextures(core, object.textureFilenames, object.normalTexturesFilenames);
+			UpdateTextures(core, object.textureFilenames, object.normalTextureFilenames);
 			UpdateAnimation(object, deltaTime);
 			shaders.Apply(core, "Animated");
 			

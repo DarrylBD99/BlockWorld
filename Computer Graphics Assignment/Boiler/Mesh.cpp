@@ -206,7 +206,7 @@ void MeshManager::AddDeferred(const std::string& name, const std::vector<Vertex>
 
 void MeshManager::CreateDeferred(Core* core) {
 	bool waited = false;
-	for (unsigned int i = 0; i < deferredMeshes.size(); i++) {
+	while (!deferredMeshes.empty()) {
 		std::lock_guard<std::mutex> lock(meshMutex);
 		if (deferredMeshes.empty()) return;
 		
@@ -245,7 +245,7 @@ void MeshManager::ReleaseAll() {
 void MeshManager::ReleaseAllDeferred(Core* core) {
 	bool waited = false;
 
-	for (unsigned int i = 0; i < deferredReleasedMesh.size(); i++) {
+	while (!deferredMeshes.empty()) {
 		std::lock_guard<std::mutex> lock(meshMutex);
 		if (deferredReleasedMesh.empty()) return;
 

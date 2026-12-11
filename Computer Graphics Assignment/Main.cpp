@@ -4,6 +4,7 @@
 #include "Boiler/Renderer.hpp"
 #include "Boiler/GEMLoader.h"
 #include "Boiler/Animation.hpp"
+#include "Boiler/GEMImport.hpp"
 
 #include "Chunk.hpp"
 #include "ChunkGenerator.hpp"
@@ -55,84 +56,6 @@ public:
 	}
 };
 
-static void GetMeshData(const std::vector<GEMLoader::GEMMesh>& meshes, const GEMLoader::GEMAnimation& gemAnimation, std::vector<AnimatedVertex>& vertices, std::vector<unsigned int>& indices, AnimationInstance& animationInstance, std::vector <std::string>& textureFilenames, std::vector <std::string>& normalTextureFilenames) {
-	for (GEMLoader::GEMMesh mesh : meshes) {
-		unsigned int indexBase = (unsigned int)vertices.size();
-
-		for (unsigned int i = 0; i < mesh.verticesAnimated.size(); i++) {
-			AnimatedVertex vertex;
-			memcpy(&vertex, &mesh.verticesAnimated[i], sizeof(GEMLoader::GEMAnimatedVertex));
-			vertex.textureIndex = 0;
-
-			vertices.push_back(vertex);
-		}
-
-		for (unsigned int index : mesh.indices) {
-			indices.push_back(indexBase + index);
-		}
-
-		textureFilenames.push_back(mesh.material.find("albedo").getValue());
-		normalTextureFilenames.push_back(mesh.material.find("nh").getValue());
-	}
-
-	animationInstance.Init();
-	Animation* animation = animationInstance.GetAnimation();
-
-	for (GEMLoader::GEMBone gemBone : gemAnimation.bones){
-		Bone bone;
-		bone.name = gemBone.name;
-		memcpy(&bone.offset, &gemBone.offset, 16 * sizeof(float));
-		bone.parentIndex = gemBone.parentIndex;
-		animation->AddBone(bone);
-	}
-
-	for (GEMLoader::GEMAnimationSequence animSequence : gemAnimation.animations) {
-		std::string name = animSequence.name;
-		AnimationSequence aseq;
-		aseq.SetTicksPerSecond(animSequence.ticksPerSecond);
-
-		for (GEMLoader::GEMAnimationFrame& gemFrame : animSequence.frames) {
-			AnimationFrame animationFrame;
-			for (int index = 0; index < gemFrame.positions.size(); index++) {
-				Vec3 p;
-				Quaternion q;
-				Vec3 s;
-				memcpy(&p, &gemFrame.positions[index], sizeof(Vec3));
-				animationFrame.positions.push_back(p);
-				memcpy(&q, &gemFrame.rotations[index], sizeof(Quaternion));
-				animationFrame.rotations.push_back(q);
-				memcpy(&s, &gemFrame.scales[index], sizeof(Vec3));
-				animationFrame.scales.push_back(s);
-			}
-			aseq.AddFrame(animationFrame);
-		}
-
-		animation->AddAnimationSequence(name, aseq);
-	}
-}
-
-static void GetMeshData(const std::vector<GEMLoader::GEMMesh> meshes, std::vector<Vertex>& vertices, std::vector<unsigned int>& indices, std::vector <std::string>& textureFilenames, std::vector <std::string>& normalTextureFilenames) {
-	for (GEMLoader::GEMMesh mesh : meshes) {
-		unsigned int indexBase = (unsigned int)vertices.size();
-
-		for (unsigned int i = 0; i < mesh.verticesStatic.size(); i++) {
-			Vertex vertex;
-			memcpy(&vertex, &mesh.verticesStatic[i], sizeof(GEMLoader::GEMStaticVertex));
-			vertex.textureIndex = 0;
-
-			vertices.push_back(vertex);
-
-		}
-
-		for (unsigned int index : mesh.indices) {
-			indices.push_back(indexBase + index);
-		}
-
-		textureFilenames.push_back(mesh.material.find("albedo").getValue());
-		normalTextureFilenames.push_back(mesh.material.find("nh").getValue());
-	}
-}
-
 float mouseSensitivity = 0.002f;
 
 int width, height;
@@ -146,8 +69,7 @@ ChunkList chunkList;
 MeshManager meshManager;
 PhysicsEngine physicsEngine;
 ChunkGenerator chunkGenerator;
-
-GEMLoader::GEMModelLoader modelLoader;
+PigSpawner pigSpawner;
 
 static constexpr float maxClickCooldown = 0.2f;
 
@@ -168,26 +90,6 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	physicsEngine.Init(&core);
 
-	// Pig
-	std::vector<GEMLoader::GEMMesh> pigMeshes;
-	GEMLoader::GEMAnimation pigAnimationGEM;
-	modelLoader.load("Models/Pig.gem", pigMeshes, pigAnimationGEM);
-	std::vector<AnimatedVertex> pigVertices;
-	std::vector<unsigned int> pigIndices;
-	AnimationInstance pigAnimation;
-	std::vector <std::string> pigTextures;
-	std::vector <std::string> pigNormalTextures;
-
-	GetMeshData(pigMeshes, pigAnimationGEM, pigVertices, pigIndices, pigAnimation, pigTextures, pigNormalTextures);
-
-	Mesh* pig = meshManager.Add(&core, "PIG", pigVertices, pigIndices);
-	renderer.LoadTextures(&core, pigTextures);
-	renderer.LoadTextures(&core, pigNormalTextures);
-
-	std::vector<AnimatedGameObject> animatedObjects = {
-		{ "PIG", Vec3(0, (float)Chunk::GetSurfaceHeight(0, 0), 0), 0.01f, 0.0f, pigTextures, pigNormalTextures, pigAnimation, "run forward"},
-	};
-
 	Matrix projection = Matrix::ProjectionMatrix(60.0f, float(width), float(height), 0.1f, 1000.0f);
 	Vec3 forward(0, 0, 1);
 	float yaw = 0, pitch = 0;
@@ -197,6 +99,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	win.LockMouse(true);
 
+	pigSpawner.Init(&core, &meshManager, &renderer);
 	chunkGenerator.Init(&core, &renderer, &meshManager, &chunkList, &player);
 
 	gameRunning = true;
@@ -210,7 +113,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		if (win.IsKeyPressed(VK_ESCAPE)) break;
 
 		deltaTime = timer.dt();
-
+		chunkGenerator.SpawnPigs(&pigSpawner, &physicsEngine);
+		pigSpawner.UpdatePigs(&physicsEngine, player.GetCameraPos(), deltaTime);
+		
 		yaw += win.GetMouseDeltaX() * mouseSensitivity;
 		pitch -= win.GetMouseDeltaY() * mouseSensitivity;
 
@@ -250,7 +155,6 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		if (win.IsKeyPressed('A')) moveDir.x -= 1.0f;
 		if (win.IsKeyPressed('D')) moveDir.x += 1.0f;
 
-
 		Vec3 lookingDir = player.GetLookingDirection();
 		Vec3 forward = Vec3(lookingDir.x, 0.0f, lookingDir.z).Normalize();
 		Vec3 right = Vec3(forward.z, 0.0f, -forward.x);
@@ -273,7 +177,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		core.BeginFrame();
 
-		renderer.DrawAnimated(&core, &meshManager, animatedObjects, viewProjection, deltaTime);
+		pigSpawner.DrawPigs(&core, &renderer, &meshManager, viewProjection, deltaTime);
 		chunkGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
 		renderer.DrawSkyBox(&core, &meshManager, viewProjection, player.GetCameraPos());
 

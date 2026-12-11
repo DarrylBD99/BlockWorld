@@ -134,12 +134,14 @@ struct AnimatedGameObject {
 	float yaw = 0.0f;
 
 	std::vector<std::string> textureFilenames;
-	std::vector<std::string> normalTexturesFilenames;
+	std::vector<std::string> normalTextureFilenames;
 
 	AnimationInstance animationInstance;
 	std::string currentAnimation;
 
+	bool visible = true;
+
 	Matrix World() const {
-		return Matrix::Translate(position.x, position.y, position.z) * Matrix::Scale(scale);
+		return Matrix::Translate(position.x, position.y, position.z) * Matrix::RotateY(yaw) * Matrix::Scale(scale);
 	}
 };
