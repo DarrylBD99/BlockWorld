@@ -22,21 +22,21 @@
 	- [x] Transparent Blocks (Glass)
 	- [ ] Slabs
 	- [ ] Stairs
-- [ ] Collision System
+- [x] Collision System
 	- [x] Create Physics Body
 	- [x] Only detect world collision based on chunk position
 	- [x] Add Gravity
-	- [ ] Entity to Entity Collision
-- [ ] Player
+	- [ ] Entity to Entity Collision (Wanted to make pushing behavior)
+- [x] Player
 	- [x] Movement
 	- [x] Break Block
 	- [x] Place Block
-	- [ ] Inventory
-- [ ] Pigs
+- [x] Pigs
 	- [x] Spawning
 	- [x] Animation
-	- [ ] Hit
-- [ ] UI
+	- [x] Simple Wander AI
+	- [x] Hit
+- [ ] UI (One look at Direct2D and I already wanna give up)
 	- [ ] Main Menu
 	- [ ] Hotbar
 	- [ ] Inventory
@@ -47,11 +47,13 @@
 	- [x] Normal Maps
 	- [ ] Drop Shadow
 - [ ] Misc
+	- [x] Block Indicator
+	- [x] Hit Flast
+	- [ ] FPS Counter
+	- [ ] Demo Video
+	- [ ] Frustrum Culling
 	- [ ] Save and Load System
 	- [ ] Surface Feature Generation
 	- [ ] Seeded World Generation
-	- [ ] Demo Video
-	- [ ] FPS Counter
 ## Benchmark
-
-Avg. Memory Usage: 
+Avg. Memory Usage: TBA
