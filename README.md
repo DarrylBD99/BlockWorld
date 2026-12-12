@@ -1,6 +1,6 @@
 # BlockMine
 ##### Totally not a Minecraft Clone :)
-![](https://youtu.be/780EJ09n_FY)
+[![Demo Video](https://img.youtube.com/vi/780EJ09n_FY/0.jpg)](https://youtu.be/780EJ09n_FY)
 ## Controls
 
 |     Key      |        Action         |
