@@ -126,6 +126,7 @@ private:
 	Animation* animation = nullptr;
 	std::string currentAnimation;
 	float t = 0.0f;
+
 public:
 	Matrix matrices[256];
 
@@ -145,19 +146,25 @@ public:
 		t = 0;
 	}
 
-	bool AnimationFinished() {
-		return t > animation->GetAnimationSequence(currentAnimation).Duration();
+	float GetAnimationDuration() const {
+		return animation->GetAnimationSequence(currentAnimation).Duration();
+	}
+
+	bool AnimationFinished() const {
+		return t > GetAnimationDuration();
 	}
 
 	void Update(const std::string& name, const float dt) {
-		if (name == currentAnimation) {
-			t += dt;
-		} else {
+		if (name != currentAnimation) {
 			currentAnimation = name;
-			t = 0;
+			ResetAnimationTime();
+		} else {
+			t += dt;
 		}
 
-		if (AnimationFinished() == true) { ResetAnimationTime(); }
+		if (AnimationFinished()) {
+			ResetAnimationTime();
+		}
 		
 		animation->UpdateAnimation(name, t, matrices);
 	}

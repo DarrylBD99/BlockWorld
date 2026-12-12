@@ -36,6 +36,7 @@ private:
 	static constexpr float GROUND_CHECK_DISTANCE = 0.02f;
 
 	float deltaTimeCounter = 0.0f;
+	static constexpr float rayCastStep = 0.1f;
 
 	inline static float physicsDeltaTime = 1.0f / 60.0f;
 	static constexpr float gravity = -24.0f;
@@ -50,6 +51,9 @@ private:
 	}
 
 public:
+
+	static constexpr unsigned int MAX_INTERACT_DISTANCE = 5;
+
 	void Init(Core* core) {
 		physicsDeltaTime = 1.0f / float(core->GetRefreshRate());
 	}
@@ -126,6 +130,45 @@ public:
 		}
 
 		return hasCollision;
+	}
+
+	PhysicsBody* GetBodyAtPosition(const PhysicsBody* ignoreBody, const Vec3& position) {
+		WorldBox a = ToWorld(position, { });
+		for (auto& entry : bodies) {
+			if (entry.second.disabled) continue;
+			if (&entry.second == ignoreBody) continue;
+
+			WorldBox b = ToWorld(entry.second.position, entry.second.collisionBox);
+			if (AABB(a, b)) return &entry.second;
+		}
+
+		return nullptr;
+	}
+
+	PhysicsBody* GetBodyRayCast(ChunkList* chunkList, std::string ignoreBodyName, const Vec3& origin, const Vec3& direction) {
+		Vec3 blockPos, blockNormal;
+		PhysicsBody* ignoreBody = GetPhysicsBody(ignoreBodyName);
+		float maxDistance = float(MAX_INTERACT_DISTANCE);
+
+		if (chunkList->RayCast(origin, direction, MAX_INTERACT_DISTANCE, blockPos, blockNormal)) {
+			maxDistance = (blockPos - origin).Length();
+		}
+		
+		Vec3 rayPositionStep = direction.Normalize() * rayCastStep;
+		Vec3 rayPosition = origin;
+
+		float distance = 0.0f;
+		PhysicsBody* body = nullptr;
+
+		while (distance < maxDistance) {
+			distance += rayCastStep;
+			rayPosition += rayPositionStep;
+
+			body = GetBodyAtPosition(ignoreBody, rayPosition);
+			if (body != nullptr) break;
+		}
+
+		return body;
 	}
 
 	bool GetChunkCollisions(ChunkList* chunkList, const Vec3& worldPosition, std::queue<CollisionBox>& collisionBoxes, std::queue<Vec3>& blockPositions) {

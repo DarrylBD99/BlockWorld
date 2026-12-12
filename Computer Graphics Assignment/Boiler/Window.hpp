@@ -27,9 +27,9 @@ private:
 	int width = 0, height = 0;
 
 	HWND hwnd = nullptr;
-	HINSTANCE hinstance;
+	HINSTANCE hinstance = {};
 
-	std::string name;
+	std::string name = "";
 
 public:
 	static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);

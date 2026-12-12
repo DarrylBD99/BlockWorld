@@ -75,7 +75,49 @@ static constexpr float maxClickCooldown = 0.2f;
 
 std::atomic<bool> gameRunning{ true };
 
-int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nCmdShow) {
+float leftClickCooldown = 0.0f;
+float rightClickCooldown = 0.0f;
+
+void MouseClickInput(const float deltaTime) {
+	bool leftClick = win.MousePressed(0);
+	bool rightClick = win.MousePressed(1);
+
+	if (leftClickCooldown >= maxClickCooldown) {
+		leftClickCooldown = 0.0f;
+	}
+
+	if (rightClickCooldown >= maxClickCooldown) {
+		rightClickCooldown = 0.0f;
+	}
+
+	if (!(leftClick || rightClick)) return;
+	
+	PhysicsBody* body = physicsEngine.GetBodyRayCast(&chunkList, "PLAYER", player.GetCameraPos(), player.GetLookingDirection());
+	
+	if (body != nullptr) { // Left Click: Hit Pig
+		return;
+	}
+
+	if (leftClick) { // Left Click: Break Blocks
+		if (leftClickCooldown == 0.0f) {
+			chunkList.BreakBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection(), PhysicsEngine::MAX_INTERACT_DISTANCE);
+		}
+		leftClickCooldown += deltaTime;
+	} else {
+		leftClickCooldown = 0.0f;
+	}
+
+	if (rightClick) { // Right Click: Place Blocks
+		if (rightClickCooldown == 0.0f) {
+			chunkList.PlaceBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection(), PhysicsEngine::MAX_INTERACT_DISTANCE);
+		}
+		rightClickCooldown += deltaTime;
+	} else {
+		rightClickCooldown = 0.0f;
+	}
+}
+
+int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ PSTR lpCmdLine, _In_ int nCmdShow) {
 	win.Init("BlockWorld", 1024, 1024, 0, 0);
 
 	width = win.GetWidth();
@@ -104,9 +146,6 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 	gameRunning = true;
 
-	float leftClickCooldown = 0.0f;
-	float rightClickCooldown = 0.0f;
-
 	while (true) {
 		win.ProcessMessages();
 
@@ -114,7 +153,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 
 		deltaTime = timer.dt();
 		chunkGenerator.SpawnPigs(&pigSpawner, &physicsEngine);
-		pigSpawner.UpdatePigs(&physicsEngine, player.GetCameraPos(), deltaTime);
+		pigSpawner.UpdatePigs(&physicsEngine, &chunkList, player.GetCameraPos(), deltaTime);
 		
 		yaw += win.GetMouseDeltaX() * mouseSensitivity;
 		pitch -= win.GetMouseDeltaY() * mouseSensitivity;
@@ -122,30 +161,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, int nC
 		Matrix rotationX = Matrix::RotateX(-pitch);
 		Matrix rotationY = Matrix::RotateY(yaw);
 
-		if (leftClickCooldown >= maxClickCooldown) {
-			leftClickCooldown = 0.0f;
-		}
-		if (rightClickCooldown >= maxClickCooldown) {
-			rightClickCooldown = 0.0f;
-		}
-
-		if (win.MousePressed(0)) { // Left Click: Break Blocks
-			if (leftClickCooldown == 0.0f) {
-				chunkList.BreakBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection());
-			}
-			leftClickCooldown += deltaTime;
-		} else {
-			leftClickCooldown = 0.0f;
-		}
-
-		if (win.MousePressed(1)) { // Right Click: Place Blocks
-			if (rightClickCooldown == 0.0f) {
-				chunkList.PlaceBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection());
-			}
-			rightClickCooldown += deltaTime;
-		} else {
-			rightClickCooldown = 0.0f;
-		}
+		MouseClickInput(deltaTime);
 
 		player.SetLookingDirection((rotationY * rotationX).MulVec(forward));
 
