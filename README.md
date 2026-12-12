@@ -10,6 +10,7 @@
 |  Left Click  | Break Block / Hit Pig |
 | Right Click  |      Place Block      |
 | Scroll Wheel | Select Different Item |
+|      Q       |      Debug Text       |
 ## Todo
 - [x] Chunk System
 	- [x] Generate 32x256x32 Chunk
@@ -50,7 +51,8 @@
 - [ ] Misc
 	- [x] Block Indicator
 	- [x] Hit Flast
-	- [ ] FPS Counter
+	- [x] FPS Counter
+	- [x] Memory Counter
 	- [x] Demo Video
 	- [ ] Frustrum Culling
 	- [ ] Save and Load System
