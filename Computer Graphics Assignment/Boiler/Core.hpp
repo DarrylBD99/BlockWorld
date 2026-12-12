@@ -58,6 +58,7 @@ private:
 	static constexpr unsigned int bufferCount = 2; // Double Frame Buffer
 
 	int width = 0, height = 0;
+	unsigned int fps = 0;
 	
 	// GPU Device and Adapter
 	IDXGIAdapter1* adapter = nullptr;
@@ -74,15 +75,15 @@ private:
 	IDXGISwapChain3* swapchain = nullptr;
 
 	// Command Allocators and List
-	ID3D12CommandAllocator* graphicsCommandAllocator[bufferCount];
-	ID3D12GraphicsCommandList4* graphicsCommandList[bufferCount];
+	ID3D12CommandAllocator* graphicsCommandAllocator[bufferCount] = {};
+	ID3D12GraphicsCommandList4* graphicsCommandList[bufferCount] = {};
 
 	// Back Buffer
 	ID3D12DescriptorHeap* backbufferHeap = nullptr;
 	ID3D12Resource** backbuffers = nullptr;
 
 	// Fences
-	GPUFence graphicsQueueFence[bufferCount];
+	GPUFence graphicsQueueFence[bufferCount] = {};
 
 	// Descriptor Heap
 	ID3D12DescriptorHeap* dsvHeap = nullptr;
@@ -102,6 +103,8 @@ private:
 	// Direct2D
 	ID2D1DeviceContext* d2dContext = nullptr;
 	ID2D1SolidColorBrush* brush = nullptr;
+
+	IDWriteTextFormat* textFormat = nullptr;
 	
 	ID3D11Resource* wrapped[bufferCount] = {};
 	ID2D1Bitmap1* bitmaps[bufferCount] = {};
@@ -126,6 +129,9 @@ private:
 	void CreateD2DAndWrite();
 
 public:
+	unsigned int chunkCount = 0;
+	bool debugTextShow = false;
+
 	void CreateGPUBuffer(ID3D12Resource*& buffer, const void* data, UINT sizeInBytes, D3D12_RESOURCE_STATES finalState);
 
 	void Release();
@@ -140,6 +146,7 @@ public:
 
 	void FlushGraphicsQueue();
 
+	void UpdateFPS(const float elapsedTime, const unsigned int frameCount);
 	void BeginFrame();
 	void FinishFrame();
 

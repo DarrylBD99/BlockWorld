@@ -51,6 +51,36 @@
     <ClCompile Include="Boiler\Mesh.cpp">
       <Filter>Source Files\Boiler</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Block.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chunk.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Physics.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Pig.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Player.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\WorldGenerator.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Boiler\Animation.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
+    <ClCompile Include="Boiler\Texture.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
+    <ClCompile Include="Boiler\Shader.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
+    <ClCompile Include="Boiler\Renderer.cpp">
+      <Filter>Source Files\Boiler</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Boiler\Window.hpp">
@@ -74,9 +104,6 @@
     <ClInclude Include="Boiler\Renderer.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
-    <ClInclude Include="Chunk.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Boiler\stb_image.h">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
@@ -89,31 +116,34 @@
     <ClInclude Include="Boiler\db_perlin.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
-    <ClInclude Include="Player.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Block.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Boiler\Mesh.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
     <ClInclude Include="Boiler\Animation.hpp">
       <Filter>Header Files\Boiler</Filter>
     </ClInclude>
-    <ClInclude Include="Boiler\UserInterface.hpp">
-      <Filter>Header Files\Boiler</Filter>
-    </ClInclude>
-    <ClInclude Include="Pig.hpp">
+    <ClInclude Include="Boiler\GEMImport.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Boiler\CollisionBox.hpp">
-      <Filter>Header Files\Boiler</Filter>
-    </ClInclude>
-    <ClInclude Include="ChunkGenerator.hpp">
+    <ClInclude Include="Game\Block.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Physics.hpp">
+    <ClInclude Include="Game\Chunk.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\CollisionBox.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\WorldGenerator.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Physics.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Pig.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Player.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

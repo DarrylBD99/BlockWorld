@@ -82,6 +82,11 @@ static constexpr float lookingAtBlockTimeMax = 0.5f;
 float leftClickCooldown = 0.0f;
 float rightClickCooldown = 0.0f;
 
+// for fps display
+float elapsedTime = 0.0f;
+static constexpr float elapsedTimeMax = 0.1f;
+unsigned int frameCount = 0;
+
 void CreateBlockSelectIndicator() {
 	std::vector<Vertex> vertices;
 	std::vector<unsigned int> indices;
@@ -191,6 +196,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 	worldGenerator.Init(&core, &renderer, &meshManager, &chunkList, &player);
 
 	gameRunning = true;
+	bool wasDebugKeyPressed = false;
 
 	while (true) {
 		win.ProcessMessages();
@@ -198,6 +204,16 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		if (win.IsKeyPressed(VK_ESCAPE)) break;
 
 		deltaTime = timer.dt();
+
+		elapsedTime += deltaTime;
+		frameCount++;
+
+		if (elapsedTime >= elapsedTimeMax) {
+			core.UpdateFPS(elapsedTime, frameCount);
+			elapsedTime -= elapsedTimeMax;
+			frameCount = 0;
+		}
+
 		worldGenerator.SpawnPigs(&pigSpawner, &physicsEngine);
 		pigSpawner.UpdatePigs(&physicsEngine, &chunkList, player.GetCameraPos(), deltaTime);
 		
@@ -216,6 +232,12 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		if (win.IsKeyPressed('S')) moveDir.z -= 1.0f;
 		if (win.IsKeyPressed('A')) moveDir.x -= 1.0f;
 		if (win.IsKeyPressed('D')) moveDir.x += 1.0f;
+
+		if (win.IsKeyPressed('Q') != wasDebugKeyPressed && win.IsKeyPressed('Q')) {
+			core.debugTextShow = !core.debugTextShow;
+		}
+
+		wasDebugKeyPressed = win.IsKeyPressed('Q');
 
 		Vec3 lookingDir = player.GetLookingDirection();
 		Vec3 forward = Vec3(lookingDir.x, 0.0f, lookingDir.z).Normalize();
@@ -246,6 +268,8 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		if (isLookingAtBlock) {
 			renderer.DrawStatic(&core, &meshManager, std::span(&blockIndicator, 1), viewProjection);
 		}
+
+		core.chunkCount = chunkList.chunks.size();
 
 		core.FinishFrame();
 	}

@@ -1,4 +1,7 @@
 #include "Core.hpp"
+#include <iostream>
+#include <string>
+#include <psapi.h>
 
 void GPUFence::Create(ID3D12Device5* device) {
 	device->CreateFence(value, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence));
@@ -286,6 +289,10 @@ void Core::CreateD2DAndWrite() {
 
 	IDWriteFactory* dwriteFactory = nullptr;
 	DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(&dwriteFactory));
+	dwriteFactory->CreateTextFormat(L"Consolas", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 20.0f, L"en-us", &textFormat);
+	textFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+	textFormat->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+
 	d2dDevice->Release();
 	dwriteFactory->Release();
 
@@ -411,6 +418,9 @@ void Core::Release() {
 
 	if (brush != nullptr)
 		brush->Release();
+	if (textFormat != nullptr)
+		textFormat->Release();
+
 	if (d2dContext != nullptr) {
 		d2dContext->SetTarget(nullptr);
 		d2dContext->Flush();
@@ -459,6 +469,10 @@ void Core::FlushGraphicsQueue() {
 	graphicsQueueFence[0].Wait();
 }
 
+void Core::UpdateFPS(const float elapsedTime, const unsigned int frameCount) {
+	fps = unsigned int(float(frameCount) / elapsedTime);
+}
+
 void Core::BeginFrame() {
 	WaitForCurrentFrame();
 
@@ -491,6 +505,17 @@ void Core::FinishFrame() {
 	d2dContext->DrawLine({ crosshairX - 10, crosshairY }, { crosshairX + 10, crosshairY }, brush, 2.0f);
 	d2dContext->DrawLine({ crosshairX, crosshairY - 10 }, { crosshairX, crosshairY + 10 }, brush, 2.0f);
 	
+	// Draw Debug Text
+	if (debugTextShow) {
+		PROCESS_MEMORY_COUNTERS pmc;
+		GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc));
+		unsigned int memoryMB = unsigned int(float(pmc.WorkingSetSize) / (1024.0f * 1024.0f));
+
+		std::wstring text = L"FPS: " + std::to_wstring(fps) + L"\nChunk Count: " + std::to_wstring(chunkCount) + L"\nMemory Usage: " + std::to_wstring(memoryMB) + L"MB";
+		D2D1_RECT_F rect = D2D1::RectF(10.0f, 10.0f, 500.0f, 200.0f);
+		d2dContext->DrawText(text.c_str(), UINT32(wcslen(text.c_str())), textFormat, &rect, brush);
+	}
+
 	d2dContext->EndDraw();
 	d2dContext->SetTarget(nullptr);
 	on12Device->ReleaseWrappedResources(&wrapped[frameIndex], 1);
