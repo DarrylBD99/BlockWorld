@@ -1,21 +1,30 @@
 #include "Shader.hpp"
 
-ID3DBlob* ShaderManager::CompileFile(Core* core, const std::string& filename, const std::string& entryPoint, const std::string& target, ConstantBuffer& constantBuffer, const unsigned int maxDrawCalls) {
-	std::ifstream file(filename);
-	if (!file.is_open()) {
-		MessageBoxA(nullptr, ("Could not open shader file:\n" + filename).c_str(), "Shader Load Failure", 0);
-		exit(0);
-	}
+#include <filesystem>
 
-	std::stringstream buffer;
-	buffer << file.rdbuf();
-	std::string source = buffer.str();
+ID3DBlob* ShaderManager::CompileFile(Core* core, const std::string& filename, const std::string& entryPoint, const std::string& target, ConstantBuffer& constantBuffer, const unsigned int maxDrawCalls) {
+	std::filesystem::path hlslPath = filename;
+	std::filesystem::path csoPath = hlslPath;
+	csoPath.replace_extension(".cso");
 
 	ID3DBlob* shader = nullptr;
-	ID3DBlob* status = nullptr;
-	HRESULT hr = D3DCompile(source.c_str(), source.size(), filename.c_str(), nullptr, nullptr, entryPoint.c_str(), target.c_str(), 0, 0, &shader, &status);
-	if (FAILED(hr)) {
-		MessageBoxA(nullptr, (char*)status->GetBufferPointer(), ("Shader Compilation Failure: " + filename).c_str(), 0);
+
+	bool shouldCompile = !std::filesystem::exists(csoPath) || (std::filesystem::exists(hlslPath) && std::filesystem::last_write_time(hlslPath) > std::filesystem::last_write_time(csoPath));
+
+	if (shouldCompile) {
+		ID3DBlob* status = nullptr;
+		HRESULT hr = D3DCompileFromFile(hlslPath.c_str(), nullptr, nullptr, entryPoint.c_str(), target.c_str(), 0, 0, &shader, &status);
+		if (FAILED(hr)) {
+			MessageBoxA(nullptr, (char*)status->GetBufferPointer(), ("Shader Compilation Failure: " + filename).c_str(), 0);
+			exit(0);
+		}
+
+		if (status != nullptr)
+			status->Release();
+
+		D3DWriteBlobToFile(shader, csoPath.c_str(), true);
+	} else if (FAILED(D3DReadFileToBlob(csoPath.c_str(), &shader))){
+		MessageBoxA(nullptr, ("Could not open shader file:\n" + csoPath.string()).c_str(), "Shader Load Failure", 0);
 		exit(0);
 	}
 
@@ -40,6 +49,7 @@ ID3DBlob* ShaderManager::CompileFile(Core* core, const std::string& filename, co
 	reflection->Release();
 
 	constantBuffer.Init(core, shader, constantBufferCount, maxDrawCalls);
+	
 
 	return shader;
 }
