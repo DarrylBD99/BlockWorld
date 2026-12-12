@@ -59,6 +59,7 @@
 	- [ ] Surface Feature Generation
 	- [ ] Seeded World Generation
 ## Benchmark
+Tested on Dell XPS 14 9440
 Memory Usage (MB):
 - Average: 907
 - Min: 461
