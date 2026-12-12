@@ -409,7 +409,7 @@ public:
 		return;
 	}
 
-	bool BreakBlock(Core* core, MeshManager* meshManager, const Vec3& rayStartPosition, const Vec3 rayDirection, unsigned int distance = 5) {
+	bool BreakBlock(Core* core, MeshManager* meshManager, const Vec3& rayStartPosition, const Vec3 rayDirection, unsigned int distance) {
 		Vec3 rayPosition = rayStartPosition;
 		Vec3 blockPos, normal;
 
@@ -420,7 +420,7 @@ public:
 		return false;
 	}
 
-	bool PlaceBlock(Core* core, MeshManager* meshManager, const Vec3& rayStartPosition, const Vec3 rayDirection, unsigned int distance = 5) {
+	bool PlaceBlock(Core* core, MeshManager* meshManager, const Vec3& rayStartPosition, const Vec3 rayDirection, unsigned int distance) {
 		Vec3 rayPosition = rayStartPosition;
 		Vec3 blockPos, normal;
 

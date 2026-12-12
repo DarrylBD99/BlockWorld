@@ -78,8 +78,8 @@ private:
 	ID3D12GraphicsCommandList4* graphicsCommandList[bufferCount];
 
 	// Back Buffer
-	ID3D12DescriptorHeap* backbufferHeap;
-	ID3D12Resource** backbuffers;
+	ID3D12DescriptorHeap* backbufferHeap = nullptr;
+	ID3D12Resource** backbuffers = nullptr;
 
 	// Fences
 	GPUFence graphicsQueueFence[bufferCount];
@@ -90,21 +90,21 @@ private:
 	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle;
 
 	// Viewport
-	D3D12_VIEWPORT viewport;
-	D3D12_RECT scissorRect;
+	D3D12_VIEWPORT viewport = {};
+	D3D12_RECT scissorRect = {};
 
 	// Root Signature
-	ID3D12RootSignature* rootSignature;
+	ID3D12RootSignature* rootSignature = nullptr;
 
 	// Descriptor Heap
-	DescriptorHeap srvHeap;
+	DescriptorHeap srvHeap = {};
 
 	// Direct2D
 	ID2D1DeviceContext* d2dContext = nullptr;
 	ID2D1SolidColorBrush* brush = nullptr;
 	
-	ID3D11Resource* wrapped[bufferCount];
-	ID2D1Bitmap1* bitmaps[bufferCount];
+	ID3D11Resource* wrapped[bufferCount] = {};
+	ID2D1Bitmap1* bitmaps[bufferCount] = {};
 
 	void RetrieveBestAdapter(IDXGIFactory6* factory);
 	void CreateCommandQueue();

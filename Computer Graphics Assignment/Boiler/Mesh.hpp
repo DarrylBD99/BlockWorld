@@ -8,27 +8,27 @@
 #include <unordered_map>
 
 struct Vertex {
-	Vec3 position;
-	Vec3 normal;
-	Vec4 tangent;
+	Vec3 position = {};
+	Vec3 normal = {};
+	Vec4 tangent = {};
 	float u = 0.0f, v = 0.0f;
 
 	unsigned int textureIndex = 0;
 };
 
 struct AnimatedVertex {
-	Vec3 position;
-	Vec3 normal;
-	Vec4 tangent;
+	Vec3 position = {};
+	Vec3 normal = {};
+	Vec4 tangent = {};
 	float u = 0.0f, v = 0.0f;
-	unsigned int bonesIDs[4];
-	float boneWeights[4];
+	unsigned int bonesIDs[4] = {};
+	float boneWeights[4] = {};
 
 	unsigned int textureIndex = 0;
 };
 
 struct Instance {
-	Matrix w;
+	Matrix w = {};
 };
 
 class Mesh {
