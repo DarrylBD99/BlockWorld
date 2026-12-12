@@ -59,4 +59,12 @@
 	- [ ] Surface Feature Generation
 	- [ ] Seeded World Generation
 ## Benchmark
-Avg. Memory Usage: TBA
+Memory Usage (MB):
+- Average: 907
+- Min: 461
+- Max: 1126
+
+FPS:
+- Average: 112
+- Min: 68
+- Max: 134
