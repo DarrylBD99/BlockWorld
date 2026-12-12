@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Boiler/CollisionBox.hpp"
+#include "CollisionBox.hpp"
 
 #include <cstdint>
 #include <vector>
@@ -68,10 +68,10 @@ private:
 		{ std::vector<CollisionBox>{ { Vec3(1.0f), Vec3(0.0f) } }},
 	};
 
-	BlockType type;
+	BlockType type = BlockType::Air;
 
 public:
-	static inline const std::vector<std::string> textureList = {
+	inline static const std::vector<std::string> textureList = {
 		"BlockTextures/Temp.png",
 		"BlockTextures/Dirt.png",
 		"BlockTextures/GrassSide.png",
@@ -79,7 +79,7 @@ public:
 		"BlockTextures/Glass.png",
 	};
 
-	static inline const std::vector<std::string> normalTextureList = {
+	inline static const std::vector<std::string> normalTextureList = {
 		"BlockTextures/Temp_nh.png",
 		"BlockTextures/Dirt_nh.png",
 		"BlockTextures/GrassSide_nh.png",
@@ -97,40 +97,11 @@ public:
 	};
 
 
-	void Init(BlockType type_) {
-		type = type_;
-	}
-
-	std::vector<CollisionBox> GetCollisionBoxes() const {
-		if (type == BlockType::Air) return {};
-
-		return collisionBoxes[GetModel()];
-	}
-
-	unsigned int GetTexture(unsigned int faceIndex) const {
-		if (faceIndex >= blockTextureCount[type])
-			return blockTextures[type][0];
-		
-		return blockTextures[type][faceIndex];
-	}
-
-	bool IsSolid() const {
-		return blockSolidState[type];
-	}
-
-	bool IsTransparent() const {
-		return blockTransparentState[type];
-	}
-
-	BlockType GetType() const {
-		return type;
-	}
-
-	BlockModel GetModel() const {
-		return blockModel[type];
-	}
-
-	Block() {
-		Init(BlockType::Air);
-	}
+	void Init(BlockType type_);
+	std::vector<CollisionBox> GetCollisionBoxes() const;
+	unsigned int GetTexture(unsigned int faceIndex) const;
+	bool IsSolid() const;
+	bool IsTransparent() const;
+	BlockType GetType() const;
+	BlockModel GetModel() const;
 };

@@ -2,14 +2,12 @@
 #include "Boiler/Core.hpp"
 #include "Boiler/Mesh.hpp"
 #include "Boiler/Renderer.hpp"
-#include "Boiler/GEMLoader.h"
 #include "Boiler/Animation.hpp"
-#include "Boiler/GEMImport.hpp"
 
-#include "Chunk.hpp"
-#include "ChunkGenerator.hpp"
-#include "Player.hpp"
-#include "Physics.hpp"
+#include "Game/Chunk.hpp"
+#include "Game/WorldGenerator.hpp"
+#include "Game/Player.hpp"
+#include "Game/Physics.hpp"
 
 #include <thread>
 #include <functional>
@@ -68,7 +66,7 @@ Renderer renderer;
 ChunkList chunkList;
 MeshManager meshManager;
 PhysicsEngine physicsEngine;
-ChunkGenerator chunkGenerator;
+WorldGenerator worldGenerator;
 PigSpawner pigSpawner;
 
 GameObject blockIndicator = { "BLOCK_INDICATOR" };
@@ -170,7 +168,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 	width = win.GetWidth();
 	height = win.GetHeight();
 
-	player.Init({ 0.0f, (float)Chunk::GetSurfaceHeight(0, -5), -5.0f }, &physicsEngine, Chunk::CHUNK_SIZE);
+	player.Init({ 0.0f, (float)Chunk::GetSurfaceHeight(0, -5), -5.0f }, &physicsEngine);
 
 	core.Init(win.GetWindowHandler(), width, height);
 
@@ -190,7 +188,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 	win.LockMouse(true);
 
 	pigSpawner.Init(&core, &meshManager, &renderer);
-	chunkGenerator.Init(&core, &renderer, &meshManager, &chunkList, &player);
+	worldGenerator.Init(&core, &renderer, &meshManager, &chunkList, &player);
 
 	gameRunning = true;
 
@@ -200,7 +198,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		if (win.IsKeyPressed(VK_ESCAPE)) break;
 
 		deltaTime = timer.dt();
-		chunkGenerator.SpawnPigs(&pigSpawner, &physicsEngine);
+		worldGenerator.SpawnPigs(&pigSpawner, &physicsEngine);
 		pigSpawner.UpdatePigs(&physicsEngine, &chunkList, player.GetCameraPos(), deltaTime);
 		
 		yaw += win.GetMouseDeltaX() * mouseSensitivity;
@@ -242,7 +240,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		core.BeginFrame();
 
 		pigSpawner.DrawPigs(&core, &renderer, &meshManager, viewProjection, deltaTime);
-		chunkGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
+		worldGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
 		renderer.DrawSkyBox(&core, &meshManager, viewProjection, player.GetCameraPos());
 
 		if (isLookingAtBlock) {
@@ -255,7 +253,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 	gameRunning = false;
 	win.LockMouse(false);
 
-	chunkGenerator.WaitForThreads();
+	worldGenerator.WaitForThreads();
 	core.FlushGraphicsQueue();
 	meshManager.ReleaseAll();
 	renderer.Release();

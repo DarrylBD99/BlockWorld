@@ -30,50 +30,17 @@ private:
 	float ticksPerSecond = 0;
 
 public:
-	void SetTicksPerSecond(float ticksPerSecond_) {
-		ticksPerSecond = ticksPerSecond_;
-	}
+	void SetTicksPerSecond(float ticksPerSecond_);
+	void AddFrame(AnimationFrame frame);
 
-	void AddFrame(AnimationFrame frame) {
-		frames.push_back(frame);
-	}
-
-	Vec3 Interpolate(Vec3 p1, Vec3 p2, float t) {
-		return ((p1 * (1.0f - t)) + (p2 * t));
-	}
+	Vec3 Interpolate(Vec3 p1, Vec3 p2, float t);
+	Quaternion Interpolate(Quaternion q1, Quaternion q2, float t);
 	
-	Quaternion Interpolate(Quaternion q1, Quaternion q2, float t) {
-		return Slerp(q1, q2, t);
-	}
+	float Duration();
+	void CalcFrame(float t, int& frame, float& interpolationFact);
+	int NextFrame(int frame);
 
-	float Duration() {
-		return ((float)frames.size() / ticksPerSecond);
-	}
-
-	void CalcFrame(float t, int& frame, float& interpolationFact) {
-		interpolationFact = t * ticksPerSecond;
-		frame = (int)floorf(interpolationFact);
-		interpolationFact = interpolationFact - (float)frame;
-		frame = std::min(frame, (int)frames.size() - 1);
-	}
-
-	int NextFrame(int frame) {
-		return std::min(frame + 1, (int)frames.size() - 1);
-	}
-
-	Matrix InterpolateBoneToGlobal(Matrix* matrices, int baseFrame, float interpolationFact, Skeleton* skeleton, int boneIndex) {
-		Matrix scale = Matrix::Scale(Interpolate(frames[baseFrame].scales[boneIndex], frames[NextFrame(baseFrame)].scales[boneIndex], interpolationFact));
-		Matrix rotation = Interpolate(frames[baseFrame].rotations[boneIndex], frames[NextFrame(baseFrame)].rotations[boneIndex], interpolationFact).ToMatrix();
-		Matrix translation = Matrix::Translate(Interpolate(frames[baseFrame].positions[boneIndex], frames[NextFrame(baseFrame)].positions[boneIndex], interpolationFact));
-		Matrix local = translation * rotation * scale;
-
-		if (skeleton->bones[boneIndex].parentIndex > -1) {
-			Matrix global = matrices[skeleton->bones[boneIndex].parentIndex] * local;
-			return global;
-		}
-
-		return local;
-	}
+	Matrix InterpolateBoneToGlobal(Matrix* matrices, int baseFrame, float interpolationFact, Skeleton* skeleton, int boneIndex);
 };
 
 class Animation {
@@ -82,43 +49,15 @@ private:
 	Skeleton skeleton;
 
 public:
-	void AddAnimationSequence(const std::string& name, const AnimationSequence& animationSequence) {
-		animations.insert({ name, animationSequence });
-	}
+	void AddBone(Bone bone);
+	unsigned int GetBoneSize() const;
 
-	void AddBone(Bone bone) {
-		skeleton.bones.push_back(bone);
-	}
+	void CalcFrame(std::string name, float t, int& frame, float& interpolationFact);
+	void CalcFinalTransforms(Matrix* matrices);
 
-	unsigned int GetBoneSize() const {
-		return (unsigned int)skeleton.bones.size();
-	}
-
-	void CalcFrame(std::string name, float t, int& frame, float& interpolationFact) {
-		animations[name].CalcFrame(t, frame, interpolationFact);
-	}
-
-	void CalcFinalTransforms(Matrix* matrices) {
-		for (unsigned int i = 0; i < GetBoneSize(); i++) {
-			matrices[i] = matrices[i] * skeleton.bones[i].offset * skeleton.globalInverse;
-		}
-	}
-
-	void UpdateAnimation(const std::string& name, const float t, Matrix* matrices) {
-		AnimationSequence& sequence = animations[name];
-		int frame = 0;
-		float interpolationFact = 0.0f;
-		sequence.CalcFrame(t, frame, interpolationFact);
-
-		for (unsigned int i = 0; i < GetBoneSize(); i++) {
-			matrices[i] = sequence.InterpolateBoneToGlobal(matrices, frame, interpolationFact, &skeleton, i);
-		}
-		CalcFinalTransforms(matrices);
-	}
-
-	AnimationSequence& GetAnimationSequence(const std::string& animName) {
-		return animations[animName];
-	}
+	void AddAnimationSequence(const std::string& name, const AnimationSequence& animationSequence);
+	void UpdateAnimation(const std::string& name, const float t, Matrix* matrices);
+	AnimationSequence& GetAnimationSequence(const std::string& animName);
 };
 
 class AnimationInstance {
@@ -130,42 +69,13 @@ private:
 public:
 	Matrix matrices[256];
 
-	void Init() {
-		animation = new Animation();
-	}
+	void Init();
+	Animation* GetAnimation() const;
 
-	Animation* GetAnimation() const {
-		return animation;
-	}
+	void SetCurrentAnimation(const std::string& currentAnimation_);
+	void ResetAnimationTime();
+	float GetAnimationDuration() const;
+	bool AnimationFinished() const;
 
-	void SetCurrentAnimation(const std::string& currentAnimation_) {
-		currentAnimation = currentAnimation_;
-	}
-
-	void ResetAnimationTime() {
-		t = 0;
-	}
-
-	float GetAnimationDuration() const {
-		return animation->GetAnimationSequence(currentAnimation).Duration();
-	}
-
-	bool AnimationFinished() const {
-		return t > GetAnimationDuration();
-	}
-
-	void Update(const std::string& name, const float dt) {
-		if (name != currentAnimation) {
-			currentAnimation = name;
-			ResetAnimationTime();
-		} else {
-			t += dt;
-		}
-
-		if (AnimationFinished()) {
-			ResetAnimationTime();
-		}
-		
-		animation->UpdateAnimation(name, t, matrices);
-	}
+	void Update(const std::string& name, const float dt);
 };

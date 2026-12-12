@@ -19,17 +19,25 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Boiler\Animation.cpp" />
     <ClCompile Include="Boiler\ConstantBuffer.cpp" />
     <ClCompile Include="Boiler\Core.cpp" />
     <ClCompile Include="Boiler\Mesh.cpp" />
     <ClCompile Include="Boiler\Pipeline.cpp" />
+    <ClCompile Include="Boiler\Renderer.cpp" />
+    <ClCompile Include="Boiler\Shader.cpp" />
+    <ClCompile Include="Boiler\Texture.cpp" />
     <ClCompile Include="Boiler\Window.cpp" />
+    <ClCompile Include="Game\Block.cpp" />
+    <ClCompile Include="Game\Chunk.cpp" />
+    <ClCompile Include="Game\Physics.cpp" />
+    <ClCompile Include="Game\Pig.cpp" />
+    <ClCompile Include="Game\Player.cpp" />
+    <ClCompile Include="Game\WorldGenerator.cpp" />
     <ClCompile Include="Main.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Block.hpp" />
     <ClInclude Include="Boiler\Animation.hpp" />
-    <ClInclude Include="Boiler\CollisionBox.hpp" />
     <ClInclude Include="Boiler\ConstantBuffer.hpp" />
     <ClInclude Include="Boiler\Core.hpp" />
     <ClInclude Include="Boiler\db_perlin.hpp" />
@@ -42,13 +50,14 @@
     <ClInclude Include="Boiler\Shader.hpp" />
     <ClInclude Include="Boiler\Texture.hpp" />
     <ClInclude Include="Boiler\stb_image.h" />
-    <ClInclude Include="Boiler\UserInterface.hpp" />
     <ClInclude Include="Boiler\Window.hpp" />
-    <ClInclude Include="Chunk.hpp" />
-    <ClInclude Include="ChunkGenerator.hpp" />
-    <ClInclude Include="Physics.hpp" />
-    <ClInclude Include="Pig.hpp" />
-    <ClInclude Include="Player.hpp" />
+    <ClInclude Include="Game\Block.hpp" />
+    <ClInclude Include="Game\Chunk.hpp" />
+    <ClInclude Include="Game\CollisionBox.hpp" />
+    <ClInclude Include="Game\WorldGenerator.hpp" />
+    <ClInclude Include="Game\Physics.hpp" />
+    <ClInclude Include="Game\Pig.hpp" />
+    <ClInclude Include="Game\Player.hpp" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="BlockTextures\Dirt.png" />

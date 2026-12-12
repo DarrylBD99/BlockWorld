@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Math.h"
+#include "../Boiler/Math.h"
 
 struct CollisionBox {
 	Vec3 size;
