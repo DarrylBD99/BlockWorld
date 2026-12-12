@@ -55,6 +55,7 @@ public:
 
 	bool LoadChunkFromDisk(ChunkCoord chunkCoord, Chunk* chunk);
 	bool SaveChunkToDisk(ChunkCoord chunkCoord);
+	void DeleteDiskChunks();
 	void UnloadChunk(const ChunkCoord& coord);
 	bool LoadChunkFromCache(const ChunkCoord& chunkCoord);
 	void UnloadDistanceChunks(const Player* player, MeshManager* meshManager);
@@ -65,4 +66,5 @@ public:
 	void Init(Core* core, Renderer* renderer, MeshManager* meshManager, ChunkList* chunkList_, Player* player);
 	void WaitForThreads();
 	void DrawChunks(Core* core, Renderer* renderer, MeshManager* meshManager, const Matrix& viewProjection);
+
 };

@@ -171,6 +171,10 @@ bool WorldGenerator::SaveChunkToDisk(ChunkCoord chunkCoord) {
 	return true;
 }
 
+void WorldGenerator::DeleteDiskChunks() {
+	std::filesystem::remove_all(chunkDiskFolder);
+}
+
 void WorldGenerator::UnloadChunk(const ChunkCoord& coord) {
 	auto it = activeChunks.find(coord);
 	if (it == activeChunks.end()) return;

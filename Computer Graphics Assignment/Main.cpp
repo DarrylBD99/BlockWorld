@@ -278,6 +278,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 	win.LockMouse(false);
 
 	worldGenerator.WaitForThreads();
+	worldGenerator.DeleteDiskChunks();
 	core.FlushGraphicsQueue();
 	meshManager.ReleaseAll();
 	renderer.Release();
