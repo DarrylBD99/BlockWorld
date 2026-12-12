@@ -139,7 +139,9 @@ public:
 		Update("ViewProjection", &viewProjection);
 	}
 
-	void UpdateTextures(Core* core, const std::vector<std::string>& textureFilenames, const std::vector<std::string>& normalTextureFilenames) {
+	void UpdateTextures(Core* core, const Color& overlay, const std::vector<std::string>& textureFilenames, const std::vector<std::string>& normalTextureFilenames) {
+		Update("colorOverlay", &overlay);
+		
 		int textureFlag = textureFilenames.empty() ? 0 : 1;
 		int normalFlag = normalTextureFilenames.empty() ? 0 : 1;
 
@@ -211,7 +213,7 @@ public:
 
 			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
-			UpdateTextures(core, object.textureFilenames, object.normalTexturesFilenames);
+			UpdateTextures(core, object.overlay, object.textureFilenames, object.normalTexturesFilenames);
 			shaders.Apply(core, "Instanced");
 
 			Mesh* mesh = meshManager->Get(object.meshName);
@@ -232,7 +234,7 @@ public:
 		psos.Bind(core, "Skybox");
 
 		UpdateWVP(Matrix::Translate(cameraPos) * Matrix::Scale(skyBoxGameObject.scale), viewProjection);
-		UpdateTextures(core, skyBoxGameObject.textureFilenames, skyBoxGameObject.normalTexturesFilenames);
+		UpdateTextures(core, skyBoxGameObject.overlay, skyBoxGameObject.textureFilenames, skyBoxGameObject.normalTexturesFilenames);
 		shaders.Apply(core, "Skybox");
 		
 		Mesh* mesh = meshManager->Get(skyBoxGameObject.meshName);
@@ -250,7 +252,7 @@ public:
 			
 			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
-			UpdateTextures(core, object.textureFilenames, object.normalTexturesFilenames);
+			UpdateTextures(core, object.overlay, object.textureFilenames, object.normalTexturesFilenames);
 			shaders.Apply(core, "Static");
 			
 			Mesh* mesh = meshManager->Get(object.meshName);
@@ -270,7 +272,7 @@ public:
 
 			UpdateWVP(object.World(), viewProjection);
 			UpdateLighting();
-			UpdateTextures(core, object.textureFilenames, object.normalTextureFilenames);
+			UpdateTextures(core, object.overlay, object.textureFilenames, object.normalTextureFilenames);
 			UpdateAnimation(object, deltaTime);
 			shaders.Apply(core, "Animated");
 			

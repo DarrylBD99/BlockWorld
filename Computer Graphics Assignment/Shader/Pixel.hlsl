@@ -11,6 +11,8 @@ cbuffer PerObject : register(b0) {
     float3 lightDirection;
     float1 ambientLight;
     float4 lightColour;
+    
+    float4 colorOverlay;
 };
 
 struct PS_INPUT {
@@ -40,5 +42,5 @@ float4 PS(PS_INPUT input) : SV_Target0 {
     float3 diffuse = (albedo.rgb / PI) * dot(normapMap, light) * lightColour.rgb;
     
     float3 colour = ambient + diffuse;
-    return float4(colour, 1.0f);
+    return float4(colour, 1.0f) * colorOverlay;
 }

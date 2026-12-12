@@ -121,6 +121,7 @@ struct GameObject {
 
 	std::vector<std::string> textureFilenames;
 	std::vector<std::string> normalTexturesFilenames;
+	Color overlay { 1.0f };
 	
 	Matrix World() const {
 		return Matrix::Translate(position.x, position.y, position.z) * Matrix::Scale(scale);
@@ -135,6 +136,7 @@ struct AnimatedGameObject {
 
 	std::vector<std::string> textureFilenames;
 	std::vector<std::string> normalTextureFilenames;
+	Color overlay{ 1.0f };
 
 	AnimationInstance animationInstance;
 	std::string currentAnimation;

@@ -38,6 +38,10 @@ private:
 	unsigned int animationIndex = 0;
 
 public:
+	static float GetHitDuration() {
+		return animationDurations[2];
+	}
+
 	static void InitAnimations(Animation* animation) {
 		for (unsigned int i = 0; i < animationCount; i++) {
 			animationDurations[i] = animation->GetAnimationSequence(std::string{animations[i]}).Duration();
@@ -53,6 +57,7 @@ public:
 		time = 0.0f;
 	}
 
+	// Unused: Rotation Animations
 	void SetRotationAnimation(const float yawOld, const float yawNew) {
 		float difference = yawNew - yawOld;
 
@@ -72,7 +77,8 @@ public:
 			ChangeAnimation(0);
 			break;
 		}
-		case PigState::Wander: {
+		case PigState::Wander:
+		case PigState::Scared: {
 			ChangeAnimation(1);
 			break;
 		}
@@ -106,7 +112,9 @@ struct Pig {
 
 	PigState state;
 	float stateCounter = 0.0f;
-	float stateCounterMax;
+	float stateCounterMax = 0.0f;
+
+	bool isHit = false;
 };
 
 class PigSpawner {
@@ -151,6 +159,35 @@ public:
 		physicsEngine->SetMovementVelocity(pig.physicsBodyName, forward * speed);
 	}
 
+	Pig* GetPigByBodyName(const std::string bodyName) {
+		for (Pig& entry : pigs) {
+			if (entry.physicsBodyName == bodyName) return &entry;
+		}
+
+		return nullptr;
+	}
+
+	void HitPig(Pig& pig, AnimatedGameObject& gameObject, PhysicsEngine* physicsEngine, const Vec3& playerPos) {
+		if (!pig.isHit) return;
+		pig.isHit = false;
+		
+		if (pig.state == PigState::Hit) return;
+		pig.state = PigState::Hit;
+		pig.stateCounter = 0.0f;
+		pig.stateCounterMax = PigAnimationManager::GetHitDuration();
+		pig.animationManager.SetAnimationBasedOnState(PigState::Hit);
+
+		// Knockback
+		Vec3 direction = gameObject.position - playerPos;
+		Vec3 knockback = Vec3(direction.x, 0.0f, direction.z).Normalize() * 6.0f;
+		knockback.y = 5.0f;
+
+		PhysicsBody* body = physicsEngine->GetPhysicsBody(pig.physicsBodyName);
+		if (body != nullptr) body->velocity = knockback;
+
+		gameObject.overlay = { 2.0f, 0.0f, 0.0f };
+	}
+
 	void Init(Core* core, MeshManager* meshManager, Renderer* renderer) {
 		GEMLoader::GEMModelLoader modelLoader;
 
@@ -193,7 +230,7 @@ public:
 		nextPigID++;
 	}
 
-	void ChangeStatesOnTime(Pig& pig, AnimatedGameObject& gameObject, const float& deltaTime) const {
+	void ChangeStatesOnTime(Pig& pig, AnimatedGameObject& gameObject, const Vec3& playerPos, const float& deltaTime) const {
 		if (pig.state == PigState::Hit && gameObject.animationInstance.AnimationFinished()) {
 			pig.state = PigState::Scared;
 			pig.animationManager.SetAnimationBasedOnState(PigState::Scared);
@@ -208,16 +245,24 @@ public:
 		switch (pig.state)
 		{
 			case PigState::Still: {
-				pig.state = PigState::Wander;
+				pig.state = PigState::Wander; // Transition to Wander: Face at a random direction
 				gameObject.yaw = GetRandomYaw(pig, gameObject.position);
 				break;
 			}
-			case PigState::Wander: {
+			case PigState::Wander: { // Transition to Still
 				pig.state = PigState::Still;
 				break;
 			}
-			case PigState::Scared: {
+			case PigState::Scared: { // Transition to Still
 				pig.state = PigState::Still;
+				break;
+			}
+			case PigState::Hit: { // Transition to Scared: Face away from player and reset hit color
+				pig.state = PigState::Scared;
+				gameObject.overlay = { 1.0f };
+
+				Vec3 direction = gameObject.position - playerPos;
+				gameObject.yaw = atan2f(direction.x, direction.z);
 				break;
 			}
 		}
@@ -250,19 +295,20 @@ public:
 		}
 	}
 
-	void UpdatePigs(PhysicsEngine* physicsEngine, ChunkList* chunkList, const Vec3& playerPosition, const float& deltaTime) {
+	void UpdatePigs(PhysicsEngine* physicsEngine, ChunkList* chunkList, const Vec3& playerPos, const float& deltaTime) {
 		for (unsigned int i = 0; i < pigs.size(); i++) {
 			Pig& pig = pigs[i];
 			AnimatedGameObject& gameObject = gameObjects[i];
 
-			gameObject.visible = (gameObject.position - playerPosition).LengthSquare() < maxPigDistance * maxPigDistance;
+			gameObject.visible = (gameObject.position - playerPos).LengthSquare() < maxPigDistance * maxPigDistance;
 			PhysicsBody* body = physicsEngine->GetPhysicsBody(pig.physicsBodyName);
 			body->disabled = !gameObject.visible;
 
 			if (!gameObject.visible) continue;
 			gameObject.position = body->position;
 
-			ChangeStatesOnTime(pig, gameObject, deltaTime);
+			HitPig(pig, gameObject, physicsEngine, playerPos);
+			ChangeStatesOnTime(pig, gameObject, playerPos, deltaTime);
 			PigStateAction(pig, gameObject, physicsEngine, chunkList, deltaTime);
 			pig.animationManager.SyncAnimation(gameObject);
 		}

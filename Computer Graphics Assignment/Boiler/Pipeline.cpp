@@ -37,8 +37,8 @@ void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob*
 	blendDesc.AlphaToCoverageEnable = FALSE;
 	blendDesc.IndependentBlendEnable = FALSE;
 	const D3D12_RENDER_TARGET_BLEND_DESC defaultRenderTargetBlend = {
-		FALSE , FALSE ,
-		D3D12_BLEND_ONE , D3D12_BLEND_ZERO , D3D12_BLEND_OP_ADD ,
+		TRUE , FALSE ,
+		D3D12_BLEND_SRC_ALPHA , D3D12_BLEND_INV_SRC_ALPHA , D3D12_BLEND_OP_ADD ,
 		D3D12_BLEND_ONE , D3D12_BLEND_ZERO , D3D12_BLEND_OP_ADD ,
 		D3D12_LOGIC_OP_NOOP ,
 		D3D12_COLOR_WRITE_ENABLE_ALL

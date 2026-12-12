@@ -793,6 +793,13 @@ class Color {
             a = std::clamp(a, 0.0f, 1.0f);
         }
 
+        Color(float value, float a_ = 1.0f) : r(value), g(value), b(value), a(a_) {
+            r = std::clamp(value, 0.0f, 1.0f);
+            g = std::clamp(value, 0.0f, 1.0f);
+            b = std::clamp(value, 0.0f, 1.0f);
+            a = std::clamp(a, 0.0f, 1.0f);
+        }
+
         Color() : r(0.0f), g(0.0f), b(0.0f), a(0.0f) {}
 
         Color(unsigned char r_, unsigned char g_, unsigned char b_, unsigned char a_ = 255) : r(r_ / 255.0f), g(g_ / 255.0f), b(b_ / 255.0f), a(a_ / 255.0f) {}

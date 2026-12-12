@@ -71,16 +71,61 @@ PhysicsEngine physicsEngine;
 ChunkGenerator chunkGenerator;
 PigSpawner pigSpawner;
 
+GameObject blockIndicator = { "BLOCK_INDICATOR" };
+
 static constexpr float maxClickCooldown = 0.2f;
 
 std::atomic<bool> gameRunning{ true };
+bool isLookingAtBlock = false;
+float lookingAtBlockTime = 0.0f;
+bool blockIndicatorOpacityToggle = false;
+static constexpr float lookingAtBlockTimeMax = 0.5f;
 
 float leftClickCooldown = 0.0f;
 float rightClickCooldown = 0.0f;
 
+void CreateBlockSelectIndicator() {
+	std::vector<Vertex> vertices;
+	std::vector<unsigned int> indices;
+	Mesh::CreateCube(vertices, indices, 1.005f, Vec3(0.5f));
+
+	meshManager.Add(&core, "BLOCK_INDICATOR", vertices, indices);
+	blockIndicator.overlay.a = 0.0f;
+}
+
 void MouseClickInput(const float deltaTime) {
-	bool leftClick = win.MousePressed(0);
-	bool rightClick = win.MousePressed(1);
+	Vec3 origin = player.GetCameraPos();
+	Vec3 direction = player.GetLookingDirection();
+	Vec3 blockPos, normal;
+	std::string bodyName;
+
+	isLookingAtBlock = chunkList.RayCast(origin, direction, PhysicsEngine::MAX_INTERACT_DISTANCE, &blockPos, &normal);
+
+	float maxInteractDistance = (isLookingAtBlock) ? (blockPos - origin).Length() : float(PhysicsEngine::MAX_INTERACT_DISTANCE);
+	PhysicsBody* body = physicsEngine.GetBodyRayCast("PLAYER", bodyName, origin, direction, maxInteractDistance);
+	
+	if (body != nullptr) isLookingAtBlock = false;
+
+	if (isLookingAtBlock) {
+		blockIndicator.position = blockPos;
+		lookingAtBlockTime += deltaTime;
+		float time = std::min({ lookingAtBlockTime / lookingAtBlockTimeMax , 1.0f });
+
+		if (blockIndicatorOpacityToggle) {
+			blockIndicator.overlay.a = lerp(0.2f, 0.0f, time);
+		} else {
+			blockIndicator.overlay.a = lerp(0.0f, 0.2f, time);
+		}
+
+		if (time >= 1.0f) {
+			blockIndicatorOpacityToggle = !blockIndicatorOpacityToggle;
+			lookingAtBlockTime -= lookingAtBlockTimeMax;
+		}
+	} else {
+		blockIndicatorOpacityToggle = false;
+		blockIndicator.overlay.a = 0.0f;
+		lookingAtBlockTime = 0.0f;
+	}
 
 	if (leftClickCooldown >= maxClickCooldown) {
 		leftClickCooldown = 0.0f;
@@ -90,17 +135,19 @@ void MouseClickInput(const float deltaTime) {
 		rightClickCooldown = 0.0f;
 	}
 
+	bool leftClick = win.MousePressed(0);
+	bool rightClick = win.MousePressed(1);
+
 	if (!(leftClick || rightClick)) return;
 	
-	PhysicsBody* body = physicsEngine.GetBodyRayCast(&chunkList, "PLAYER", player.GetCameraPos(), player.GetLookingDirection());
-	
 	if (body != nullptr) { // Left Click: Hit Pig
-		return;
+		Pig* pig = pigSpawner.GetPigByBodyName(bodyName);
+		if (pig != nullptr) pig->isHit = true;
 	}
 
 	if (leftClick) { // Left Click: Break Blocks
-		if (leftClickCooldown == 0.0f) {
-			chunkList.BreakBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection(), PhysicsEngine::MAX_INTERACT_DISTANCE);
+		if (leftClickCooldown == 0.0f && isLookingAtBlock) {
+			chunkList.BreakBlockAtPosition(&core, &meshManager, blockPos);
 		}
 		leftClickCooldown += deltaTime;
 	} else {
@@ -108,8 +155,8 @@ void MouseClickInput(const float deltaTime) {
 	}
 
 	if (rightClick) { // Right Click: Place Blocks
-		if (rightClickCooldown == 0.0f) {
-			chunkList.PlaceBlock(&core, &meshManager, player.GetCameraPos(), player.GetLookingDirection(), PhysicsEngine::MAX_INTERACT_DISTANCE);
+		if (rightClickCooldown == 0.0f && isLookingAtBlock) {
+			chunkList.PlaceBlockAtPosition(&core, &meshManager, blockPos, normal);
 		}
 		rightClickCooldown += deltaTime;
 	} else {
@@ -129,6 +176,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 
 	renderer.Init(&core);
 	renderer.CreateSkyBox(&core, &meshManager);
+	CreateBlockSelectIndicator();
 
 	physicsEngine.Init(&core);
 
@@ -196,6 +244,10 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		pigSpawner.DrawPigs(&core, &renderer, &meshManager, viewProjection, deltaTime);
 		chunkGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
 		renderer.DrawSkyBox(&core, &meshManager, viewProjection, player.GetCameraPos());
+
+		if (isLookingAtBlock) {
+			renderer.DrawStatic(&core, &meshManager, std::span(&blockIndicator, 1), viewProjection);
+		}
 
 		core.FinishFrame();
 	}

@@ -34,6 +34,7 @@ public:
 	}
 
 	std::vector<Chunk*> neighbors{ 4, nullptr };
+	std::atomic<bool> initialized{ false };
 
 private:
 	Block chunkData[DATA_SIZE] = {};
@@ -54,6 +55,7 @@ public:
 		worldPosition = Vec3{ (float)chunkX, 0, (float)chunkZ } * CHUNK_SIZE;
 
 		memcpy(chunkData, data, sizeof(chunkData));
+		initialized = true;
 	}
 
 	void InitChunk(int chunkX, int chunkZ) {
@@ -74,6 +76,8 @@ public:
 				}
 			}
 		}
+
+		initialized = true;
 	}
 
 	int GetIndex(const int x, const int y, const int z) const {
@@ -413,7 +417,7 @@ public:
 		Vec3 rayPosition = rayStartPosition;
 		Vec3 blockPos, normal;
 
-		if (RayCast(rayStartPosition, rayDirection, distance, blockPos, normal)) {
+		if (RayCast(rayStartPosition, rayDirection, distance, &blockPos, &normal)) {
 			BreakBlockAtPosition(core, meshManager, blockPos);
 			return true;
 		}
@@ -424,7 +428,7 @@ public:
 		Vec3 rayPosition = rayStartPosition;
 		Vec3 blockPos, normal;
 
-		if (RayCast(rayStartPosition, rayDirection, distance, blockPos, normal)) {
+		if (RayCast(rayStartPosition, rayDirection, distance, &blockPos, &normal)) {
 			PlaceBlockAtPosition(core, meshManager, blockPos, normal);
 			return true;
 		}
@@ -436,11 +440,13 @@ public:
 		Chunk* chunk = GetChunk(chunkCoord);
 		Vec3 chunkPos = GetChunkPos(worldPos, chunkCoord);
 
+		if (chunk == nullptr) return false;
+
 		return chunk->IsBlockSolid((int)chunkPos.x, (int)chunkPos.y, (int)chunkPos.z);
 	}
 
 	// Amanatides & Woo 3D DDA
-	bool RayCast(const Vec3& origin, const Vec3& direction, unsigned int maxDistance, Vec3& blockPos, Vec3& normal) {
+	bool RayCast(const Vec3& origin, const Vec3& direction, unsigned int maxDistance, Vec3* blockPos = nullptr, Vec3* normal = nullptr) {
 		Vec3 rayDirection = direction.Normalize();
 		Vec3 rayBlockPosition = origin.Floor();
 
@@ -475,10 +481,15 @@ public:
 			rayBlockPosition.v[axis] += rayStep.v[axis];
 			rayLength.v[axis] += rayDelta.v[axis];
 
-			normal = { 0.0f };
-			normal.v[axis] = -rayStep.v[axis];
-			blockPos = rayBlockPosition;
-
+			if (normal != nullptr) {
+				*normal = { 0.0f };
+				normal->v[axis] = -rayStep.v[axis];
+			}
+			
+			if (blockPos != nullptr) {
+				*blockPos = rayBlockPosition;
+			}
+			
 			if (IsBlockSolid(rayBlockPosition)) return true;
 		}
 

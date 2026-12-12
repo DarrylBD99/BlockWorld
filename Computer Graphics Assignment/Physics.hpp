@@ -132,12 +132,13 @@ public:
 		return hasCollision;
 	}
 
-	PhysicsBody* GetBodyAtPosition(const PhysicsBody* ignoreBody, const Vec3& position) {
+	PhysicsBody* GetBodyAtPosition(const PhysicsBody* ignoreBody, const Vec3& position, std::string& name) {
 		WorldBox a = ToWorld(position, { });
 		for (auto& entry : bodies) {
 			if (entry.second.disabled) continue;
 			if (&entry.second == ignoreBody) continue;
 
+			name = entry.first;
 			WorldBox b = ToWorld(entry.second.position, entry.second.collisionBox);
 			if (AABB(a, b)) return &entry.second;
 		}
@@ -145,15 +146,9 @@ public:
 		return nullptr;
 	}
 
-	PhysicsBody* GetBodyRayCast(ChunkList* chunkList, std::string ignoreBodyName, const Vec3& origin, const Vec3& direction) {
-		Vec3 blockPos, blockNormal;
+	PhysicsBody* GetBodyRayCast(const std::string ignoreBodyName, std::string& collidingBodyName, const Vec3& origin, const Vec3& direction, const float maxDistance) {
 		PhysicsBody* ignoreBody = GetPhysicsBody(ignoreBodyName);
-		float maxDistance = float(MAX_INTERACT_DISTANCE);
 
-		if (chunkList->RayCast(origin, direction, MAX_INTERACT_DISTANCE, blockPos, blockNormal)) {
-			maxDistance = (blockPos - origin).Length();
-		}
-		
 		Vec3 rayPositionStep = direction.Normalize() * rayCastStep;
 		Vec3 rayPosition = origin;
 
@@ -164,7 +159,7 @@ public:
 			distance += rayCastStep;
 			rayPosition += rayPositionStep;
 
-			body = GetBodyAtPosition(ignoreBody, rayPosition);
+			body = GetBodyAtPosition(ignoreBody, rayPosition, collidingBodyName);
 			if (body != nullptr) break;
 		}
 
@@ -205,13 +200,13 @@ public:
 		std::queue<CollisionBox> collisionBoxes;
 		std::queue<Vec3> blockPositions;
 
-		if (!GetChunkCollisions(chunkList, physicsBody->position, collisionBoxes, blockPositions)) return false;
+		if (!GetChunkCollisions(chunkList, physicsBody->targetPosition, collisionBoxes, blockPositions)) return false;
 
 		while (!(collisionBoxes.empty() || blockPositions.empty())) {
 			const CollisionBox collisionBox = collisionBoxes.front();
 			const Vec3 blockPos = blockPositions.front();
 
-			if (CheckCollision(physicsBody->position + displacement, blockPos,
+			if (CheckCollision(physicsBody->targetPosition + displacement, blockPos,
 				physicsBody->collisionBox, collisionBox))
 				return true;
 
@@ -250,8 +245,10 @@ public:
 
 				body.previousPosition = body.targetPosition;
 				
-				// Do not move in an unloaded chunk
-				if (chunkList->GetChunk(chunkList->GetChunkCoord(body.targetPosition)) == nullptr) {
+				// Do not move in an unloaded chunk or a chunk that is not initialized
+				Chunk* chunk = chunkList->GetChunk(chunkList->GetChunkCoord(body.targetPosition));
+
+				if (chunk == nullptr || !chunk->initialized) {
 					body.velocity = {};
 					continue;
 				}
