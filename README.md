@@ -43,11 +43,11 @@
 	- [ ] Hotbar
 	- [ ] Inventory
 	- [x] Crosshair
-- [ ] Graphics Stuff
+- [x] Graphics Stuff
 	- [x] Simple Skybox
 	- [x] Instanced Clouds
 	- [x] Normal Maps
-	- [ ] Drop Shadow
+	- [x] Drop Shadow
 - [ ] Misc
 	- [x] Block Indicator
 	- [x] Hit Flast
