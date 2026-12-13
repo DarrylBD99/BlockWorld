@@ -52,6 +52,12 @@ void Renderer::Init(Core* core) {
 	shaders.Load(core, "Animated", "Shader/Animated.hlsl", "Shader/Pixel.hlsl");
 	psos.CreatePSO(core, "Animated", shaders.GetVS("Animated"), shaders.GetPS("Animated"), GetInputLayoutAnimated());
 
+	shaders.Load(core, "DropShadowStatic", "Shader/Static.hlsl", "Shader/PixelUnshaded.hlsl");
+	psos.CreatePSO(core, "DropShadowStatic", shaders.GetVS("DropShadowStatic"), shaders.GetPS("DropShadowStatic"), GetInputLayoutStatic(), true);
+
+	shaders.Load(core, "DropShadowAnimated", "Shader/Animated.hlsl", "Shader/PixelUnshaded.hlsl");
+	psos.CreatePSO(core, "DropShadowAnimated", shaders.GetVS("DropShadowAnimated"), shaders.GetPS("DropShadowAnimated"), GetInputLayoutAnimated(), true);
+
 	shaders.Load(core, "Skybox", "Shader/Static.hlsl", "Shader/PixelUnshaded.hlsl");
 	psos.CreatePSO(core, "Skybox", shaders.GetVS("Skybox"), shaders.GetPS("Skybox"), GetInputLayoutStatic());
 }
@@ -59,6 +65,8 @@ void Renderer::Init(Core* core) {
 void Renderer::Update(const std::string& var, const void* data) {
 	shaders.Update("Static", var, data);
 	shaders.Update("Animated", var, data);
+	shaders.Update("DropShadowStatic", var, data);
+	shaders.Update("DropShadowAnimated", var, data);
 	shaders.Update("Skybox", var, data);
 	shaders.Update("Instanced", var, data);
 }
@@ -72,7 +80,7 @@ void Renderer::UpdateWVP(const Matrix& world, const Matrix& viewProjection) {
 	Update("ViewProjection", &viewProjection);
 }
 
-void Renderer::UpdateTextures(Core* core, const Color& overlay, const std::vector<std::string>& textureFilenames, const std::vector<std::string>& normalTextureFilenames) {
+void Renderer::UpdateTextures(Core* core, const Color& overlay, const std::vector<std::string> textureFilenames, const std::vector<std::string> normalTextureFilenames) {
 	Update("colorOverlay", &overlay);
 
 	int textureFlag = textureFilenames.empty() ? 0 : 1;
@@ -137,77 +145,62 @@ void Renderer::CreateSkyBox(Core* core, MeshManager* meshManager) {
 	meshManager->Add(core, cloudGameObject.meshName, cloudVertices, cloudIndices, cloudInstances);
 }
 
-void Renderer::DrawInstanced(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
-	core->BeginRenderPass();
-	psos.Bind(core, "Instanced");
+template <typename T>
+void Renderer::DrawBase(Core* core, MeshManager* meshManager, const std::string& shaderName, const T& object, const Matrix& viewProjection, const float& deltaTime) {
+	static_assert(std::is_base_of_v<GameObject, T>);
 
-	for (unsigned int i = 0; i < objects.size(); i++) {
-		GameObject& object = objects[i];
+	if (!object.visible) return;
 
-		UpdateWVP(object.World(), viewProjection);
-		UpdateLighting();
-		UpdateTextures(core, object.overlay, object.textureFilenames, object.normalTexturesFilenames);
-		shaders.Apply(core, "Instanced");
-
-		Mesh* mesh = meshManager->Get(object.meshName);
-
-		if (mesh == nullptr) continue;
-		mesh->Draw(core);
+	if (object.dropShadow) {
+		if constexpr (std::is_base_of_v<AnimatedGameObject, T>) animatedDropShadowMeshes.push(object);
+		else dropShadowMeshes.push(object);
 	}
-}
-
-void Renderer::DrawSkyBox(Core* core, MeshManager* meshManager, const Matrix& viewProjection, const Vec3& cameraPos) {
-	cloudGameObject.position.x = cameraPos.x;
-	cloudGameObject.position.z = cameraPos.z;
-	std::span<GameObject> cloudSpan = { &cloudGameObject, 1 };
-
-	DrawInstanced(core, meshManager, cloudSpan, viewProjection);
 
 	core->BeginRenderPass();
-	psos.Bind(core, "Skybox");
+	psos.Bind(core, shaderName);
 
-	UpdateWVP(Matrix::Translate(cameraPos) * Matrix::Scale(skyBoxGameObject.scale), viewProjection);
-	UpdateTextures(core, skyBoxGameObject.overlay, skyBoxGameObject.textureFilenames, skyBoxGameObject.normalTexturesFilenames);
-	shaders.Apply(core, "Skybox");
+	UpdateWVP(object.World(), viewProjection);
+	UpdateLighting();
+	UpdateTextures(core, object.overlay, object.textureFilenames, object.normalTextureFilenames);
 
-	Mesh* mesh = meshManager->Get(skyBoxGameObject.meshName);
+	if constexpr (std::is_base_of_v<AnimatedGameObject, T>) {
+		UpdateAnimation(object, deltaTime);
+	}
+
+	shaders.Apply(core, shaderName);
+
+	Mesh* mesh = meshManager->Get(object.meshName);
 
 	if (mesh == nullptr) return;
 	mesh->Draw(core);
 }
 
-void Renderer::DrawStatic(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
+template <typename T>
+void Renderer::DrawBase(Core* core, MeshManager* meshManager, const std::string& shaderName, const std::span<T> objects, const Matrix& viewProjection, const float& deltaTime) {
+	static_assert(std::is_base_of_v<GameObject, T>);
+	
 	core->BeginRenderPass();
-	psos.Bind(core, "Static");
+	psos.Bind(core, shaderName);
 
 	for (unsigned int i = 0; i < objects.size(); i++) {
-		GameObject& object = objects[i];
+		T& object = objects[i];
 
-		UpdateWVP(object.World(), viewProjection);
-		UpdateLighting();
-		UpdateTextures(core, object.overlay, object.textureFilenames, object.normalTexturesFilenames);
-		shaders.Apply(core, "Static");
-
-		Mesh* mesh = meshManager->Get(object.meshName);
-
-		if (mesh == nullptr) continue;
-		mesh->Draw(core);
-	}
-}
-
-void Renderer::DrawAnimated(Core* core, MeshManager* meshManager, const std::span<AnimatedGameObject> objects, const Matrix& viewProjection, const float& deltaTime) {
-	core->BeginRenderPass();
-	psos.Bind(core, "Animated");
-
-	for (unsigned int i = 0; i < objects.size(); i++) {
-		AnimatedGameObject& object = objects[i];
 		if (!object.visible) continue;
+		
+		if (object.dropShadow) {
+			if constexpr (std::is_base_of_v<AnimatedGameObject, T>) animatedDropShadowMeshes.push(object);
+			else dropShadowMeshes.push(object);
+		}
 
 		UpdateWVP(object.World(), viewProjection);
 		UpdateLighting();
 		UpdateTextures(core, object.overlay, object.textureFilenames, object.normalTextureFilenames);
-		UpdateAnimation(object, deltaTime);
-		shaders.Apply(core, "Animated");
+
+		if constexpr (std::is_base_of_v<AnimatedGameObject, T>) {
+			UpdateAnimation(object, deltaTime);
+		}
+
+		shaders.Apply(core, shaderName);
 
 		Mesh* mesh = meshManager->Get(object.meshName);
 
@@ -215,6 +208,87 @@ void Renderer::DrawAnimated(Core* core, MeshManager* meshManager, const std::spa
 		mesh->Draw(core);
 	}
 }
+
+void Renderer::DrawInstanced(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
+	DrawBase(core, meshManager, "Instanced", objects, viewProjection);
+}
+
+void Renderer::DrawSkyBox(Core* core, MeshManager* meshManager, const Matrix& viewProjection, const Vec3& cameraPos) {
+	cloudGameObject.position.x = cameraPos.x;
+	cloudGameObject.position.z = cameraPos.z;
+	skyBoxGameObject.position = cameraPos;
+
+	DrawBase(core, meshManager, "Instanced", cloudGameObject, viewProjection);
+	DrawBase(core, meshManager, "Skybox", skyBoxGameObject, viewProjection);
+}
+
+void Renderer::DrawStatic(Core* core, MeshManager* meshManager, const std::span<GameObject> objects, const Matrix& viewProjection) {
+	DrawBase(core, meshManager, "Static", objects, viewProjection);
+}
+
+void Renderer::DrawAnimated(Core* core, MeshManager* meshManager, const std::span<AnimatedGameObject> objects, const Matrix& viewProjection, const float& deltaTime) {
+	DrawBase(core, meshManager, "Animated", objects, viewProjection, deltaTime);
+}
+
+Matrix Renderer::DropShadowMatrix(float planeY) {
+	Matrix T = Matrix::Translate(0.0f, planeY, 0.0f);
+	Matrix inverseT = T.invert();
+	
+	float inverseLightY = 1.0f / lightDirection.y;
+	Vec3 light = -lightDirection * inverseLightY;
+
+	Matrix L = Matrix::ShearByY(light.x, light.z);
+
+	Matrix P;
+	P.a[1][1] = 0.0f;
+	
+	return T * P * L * inverseT;
+}
+
+template <typename T>
+void Renderer::DrawShadowsBase(Core* core, MeshManager* meshManager, ChunkList* chunkList, const std::string& shaderName, std::queue<T>& dropShadowQueue, const Matrix& viewProjection, const float& deltaTime) {
+	static_assert(std::is_base_of_v<GameObject, T>);
+
+	core->BeginRenderPass();
+	psos.Bind(core, shaderName);
+
+	while (!dropShadowQueue.empty()) {
+		T& object = dropShadowQueue.front();
+
+		if (!object.visible) continue;
+		
+		Vec3 origin = object.position;
+		origin.y += 0.1f; // Avoid ray check inside ground block
+
+		Vec3 blockPos, normal;
+		Vec3 rayDir = -lightDirection;
+
+		if (chunkList->RayCast(object.position, rayDir, maxDropShadowDistance, &blockPos, &normal) && normal.y > 0.5) {
+			float planeY = blockPos.y + 1.01f;
+
+			UpdateWVP(DropShadowMatrix(planeY) * object.World(), viewProjection);
+			UpdateTextures(core, Color(0.0f, 0.5f), {}, {});
+
+			if constexpr (std::is_base_of_v<AnimatedGameObject, T>) {
+				UpdateAnimation(object, deltaTime);
+			}
+
+			shaders.Apply(core, shaderName);
+
+			Mesh* mesh = meshManager->Get(object.meshName);
+
+			if (mesh != nullptr) mesh->Draw(core);
+		}
+
+		dropShadowQueue.pop();
+	}
+}
+
+void Renderer::DrawShadows(Core* core, MeshManager* meshManager, ChunkList* chunkList, const Matrix& viewProjection, const float deltaTime) {
+	DrawShadowsBase(core, meshManager, chunkList, "DropShadowStatic", dropShadowMeshes, viewProjection);	
+	DrawShadowsBase(core, meshManager, chunkList, "DropShadowAnimated", animatedDropShadowMeshes, viewProjection, deltaTime);
+}
+
 
 void Renderer::Release() {
 	textures.Release();

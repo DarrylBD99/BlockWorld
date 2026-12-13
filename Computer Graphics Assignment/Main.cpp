@@ -90,7 +90,7 @@ unsigned int frameCount = 0;
 void CreateBlockSelectIndicator() {
 	std::vector<Vertex> vertices;
 	std::vector<unsigned int> indices;
-	Mesh::CreateCube(vertices, indices, 1.005f, Vec3(0.5f));
+	Mesh::CreateCube(vertices, indices, 1.001f, Vec3(0.5f));
 
 	meshManager.Add(&core, "BLOCK_INDICATOR", vertices, indices);
 	blockIndicator.overlay.a = 0.0f;
@@ -263,6 +263,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 
 		pigSpawner.DrawPigs(&core, &renderer, &meshManager, viewProjection, deltaTime);
 		worldGenerator.DrawChunks(&core, &renderer, &meshManager, viewProjection);
+		renderer.DrawShadows(&core, &meshManager, &chunkList, viewProjection, deltaTime);
 		renderer.DrawSkyBox(&core, &meshManager, viewProjection, player.GetCameraPos());
 
 		if (isLookingAtBlock) {

@@ -120,30 +120,18 @@ struct GameObject {
 	float yaw = 0.0f;
 
 	std::vector<std::string> textureFilenames;
-	std::vector<std::string> normalTexturesFilenames;
-	Color overlay { 1.0f };
-	
-	Matrix World() const {
-		return Matrix::Translate(position.x, position.y, position.z) * Matrix::Scale(scale);
-	}
-};
-
-struct AnimatedGameObject {
-	const std::string meshName;
-	Vec3 position;
-	float scale = 1.0f;
-	float yaw = 0.0f;
-
-	std::vector<std::string> textureFilenames;
 	std::vector<std::string> normalTextureFilenames;
-	Color overlay{ 1.0f };
-
-	AnimationInstance animationInstance;
-	std::string currentAnimation;
+	Color overlay { 1.0f };
 
 	bool visible = true;
+	bool dropShadow = false;
 
 	Matrix World() const {
 		return Matrix::Translate(position.x, position.y, position.z) * Matrix::RotateY(yaw) * Matrix::Scale(scale);
 	}
+};
+
+struct AnimatedGameObject : GameObject {
+	AnimationInstance animationInstance;
+	std::string currentAnimation;
 };

@@ -172,6 +172,10 @@ class Vec3 {
         bool operator!=(const Vec3& value) const {
             return x != value.x || y != value.y || z != value.z;
         }
+
+        Vec3 operator-() const {
+            return Vec3(-x, -y, -z);
+        }
 };
 
 inline float Dot(const Vec3& a, const Vec3& b) {
@@ -376,6 +380,33 @@ class Matrix {
             scale.a[2][2] = v.z;
 
             return scale;
+        }
+
+        static Matrix ShearByX(float y, float z) {
+            Matrix shear;
+
+            shear.a[1][0] = y;
+            shear.a[2][0] = z;
+
+            return shear;
+        }
+
+        static Matrix ShearByY(float x, float z) {
+            Matrix shear;
+
+            shear.a[0][1] = x;
+            shear.a[2][1] = z;
+
+            return shear;
+        }
+
+        static Matrix ShearByZ(float x, float y) {
+            Matrix shear;
+
+            shear.a[0][2] = x;
+            shear.a[1][2] = y;
+
+            return shear;
         }
 
         // Martix Operators

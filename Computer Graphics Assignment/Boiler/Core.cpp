@@ -162,11 +162,11 @@ void Core::CreateDescriptorHead() {
 void Core::CreateDepthBuffer() {
 	// Fill in structs
 	D3D12_DEPTH_STENCIL_VIEW_DESC depthStencilDesc = {};
-	depthStencilDesc.Format = DXGI_FORMAT_D32_FLOAT;
+	depthStencilDesc.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
 	depthStencilDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
 	depthStencilDesc.Flags = D3D12_DSV_FLAG_NONE;
 	D3D12_CLEAR_VALUE depthClearValue = {};
-	depthClearValue.Format = DXGI_FORMAT_D32_FLOAT;
+	depthClearValue.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
 	depthClearValue.DepthStencil.Depth = 1.0f;
 	depthClearValue.DepthStencil.Stencil = 0;
 
@@ -179,7 +179,7 @@ void Core::CreateDepthBuffer() {
 
 	// Specify resource information
 	D3D12_RESOURCE_DESC dsvDesc = {};
-	dsvDesc.Format = DXGI_FORMAT_D32_FLOAT;
+	dsvDesc.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
 	dsvDesc.Width = width;
 	dsvDesc.Height = height;
 	dsvDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
@@ -488,7 +488,7 @@ void Core::BeginFrame() {
 	float color[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 
 	GetCommandList()->ClearRenderTargetView(renderTargetViewHandle, color, 0, nullptr);
-	GetCommandList()->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+	GetCommandList()->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
 }
 
 void Core::FinishFrame() {

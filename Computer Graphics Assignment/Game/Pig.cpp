@@ -150,6 +150,7 @@ void PigSpawner::CreatePigAtPosition(const float x, const float z, PhysicsEngine
 	gameObject.normalTextureFilenames = normalTextures;
 
 	gameObject.animationInstance = animationInstanceBase;
+	gameObject.dropShadow = true;
 
 	pig.stateCounterMax = GetRandomStateCounter(pig, gameObject.position);
 

@@ -1,6 +1,6 @@
 #include "Pipeline.hpp"
 
-void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob* ps, D3D12_INPUT_LAYOUT_DESC layout, D3D12_CULL_MODE cullMode) {
+void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob* ps, D3D12_INPUT_LAYOUT_DESC layout, bool isDropShadow) {
 	if (psos.find(name) != psos.end()) return;
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
@@ -12,7 +12,7 @@ void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob*
 	// Rasterizer State
 	D3D12_RASTERIZER_DESC rasterDesc = {};
 	rasterDesc.FillMode = D3D12_FILL_MODE_SOLID;
-	rasterDesc.CullMode = cullMode;
+	rasterDesc.CullMode = D3D12_CULL_MODE_BACK;
 	rasterDesc.FrontCounterClockwise = FALSE;
 	rasterDesc.DepthBias = D3D12_DEFAULT_DEPTH_BIAS;
 	rasterDesc.DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP;
@@ -30,7 +30,21 @@ void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob*
 	depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
 	depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS;
 	depthStencilDesc.StencilEnable = FALSE;
+
+	if (isDropShadow) {
+		depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+		depthStencilDesc.StencilEnable = TRUE;
+		depthStencilDesc.StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK;
+		depthStencilDesc.StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK;
+		depthStencilDesc.FrontFace = { D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_INCR_SAT, D3D12_COMPARISON_FUNC_EQUAL };
+		depthStencilDesc.BackFace = depthStencilDesc.FrontFace;
+	}
+
 	desc.DepthStencilState = depthStencilDesc;
+
+	// Prevent Z-Fighting
+	desc.RasterizerState.DepthBias = -16;
+	desc.RasterizerState.SlopeScaledDepthBias = -1.0f;
 
 	// Blend State
 	D3D12_BLEND_DESC blendDesc = {};
@@ -54,7 +68,7 @@ void PSOManager::CreatePSO(Core* core, std::string name, ID3DBlob* vs, ID3DBlob*
 	desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 	desc.NumRenderTargets = 1;
 	desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-	desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
+	desc.DSVFormat = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
 	desc.SampleDesc.Count = 1;
 
 	ID3D12PipelineState* pso;

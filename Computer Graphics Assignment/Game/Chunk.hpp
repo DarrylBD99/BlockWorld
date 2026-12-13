@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../Boiler/Mesh.hpp"
-#include "../Boiler/Renderer.hpp"
 #include "CollisionBox.hpp"
 #include "Block.hpp"
 

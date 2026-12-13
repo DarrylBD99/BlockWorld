@@ -9,6 +9,7 @@ ID3DBlob* ShaderManager::CompileFile(Core* core, const std::string& filename, co
 
 	ID3DBlob* shader = nullptr;
 
+	// Compiles shader if HLSL is updated or CSO doesn't exist
 	bool shouldCompile = !std::filesystem::exists(csoPath) || (std::filesystem::exists(hlslPath) && std::filesystem::last_write_time(hlslPath) > std::filesystem::last_write_time(csoPath));
 
 	if (shouldCompile) {

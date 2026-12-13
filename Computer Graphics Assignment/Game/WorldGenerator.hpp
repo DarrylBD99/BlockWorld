@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Boiler/Renderer.hpp"
+
 #include "Chunk.hpp"
 #include "Pig.hpp"
 #include "Player.hpp"
