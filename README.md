@@ -1,4 +1,4 @@
-# BlockMine
+# BlockWorld
 ##### Totally not a Minecraft Clone :)
 [![Demo Video](https://img.youtube.com/vi/780EJ09n_FY/0.jpg)](https://youtu.be/780EJ09n_FY)
 ## Controls
